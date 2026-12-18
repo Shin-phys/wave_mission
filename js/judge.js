@@ -179,6 +179,12 @@
       else msg = `遅れたけれど、${num(d)} s。0.5 s前の時刻を使うには？`;
       return out(list, msg);
     },
+    /* ハードの1段階目：右へ進めば、速さも振幅も問わない */
+    M10a(f) {
+      if (same(f, wave(WM.GOAL), 2, 3)) return J.M10(f);
+      const m = measure(f), go = m.sine && m.travel;
+      return out([chk('同じ形のまま進む', go), chk('右へ進む', go && m.v > 0)], waveChecks(f, { A: 2, T: 3, L: 6 }).msg);
+    },
     M10(f) {
       if (same(f, wave(WM.GOAL), 2, 3)) return Object.assign(out([chk('ゴールの波と重なる', true)], ''), { goal: true });
       return J.speed(f, 1);

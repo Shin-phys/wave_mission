@@ -169,10 +169,10 @@
     if (S.m.star && r.variant) { const s = (p.stars[id] = p.stars[id] || []); if (!s.includes(r.variant)) s.push(r.variant); }
     if (!S.m.final || !p.forms[id] || r.variant !== 'v') p.forms[id] = WM.expr.unbox(fields[0].row);
     save();
-    if (S.stage < side().stages.length - 1) {
-      // 一般式の段階は、先の段階まで満たしていれば、まとめて進む
+    if (S.stage < side().stages.length - 1 && !r.goal) {
+      // 先の段階まで満たしていれば、まとめて進む
       const next = side().stages[S.stage + 1], keep = WM.expr.clone(fields[0].row);
-      if (S.m.id === 'M15' && next.judge(now.fn, now.c, {}).ok) { S.stage++; return settle(next.judge(now.fn, now.c, {})); }
+      if (['M10', 'M15'].includes(S.m.id) && next.judge(now.fn, now.c, {}).ok) { S.stage++; return settle(next.judge(now.fn, now.c, {})); }
       S.stage++; S.fails = 0; S.hint = 0;
       S.keep = keep; renderMission();
       if (next.tpl !== 'keep') buildFields();
