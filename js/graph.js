@@ -1,0 +1,117 @@
+/* グラフの描画（キャンバス） */
+(function (root) {
+  'use strict';
+  const WM = root.WM;
+  const C = { paper: '#fbfdfe', grid: '#d5e5ed', axis: '#5c7282', ink: '#16283a', mine: '#2340a8', goal: '#d97f00', ref: '#9fb0bb', t: '#b3175a', x: '#00766a' };
+  const FONT = '"BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif';
+  const MATH = '"STIX Two Text","Cambria Math","Times New Roman",serif';
+  WM.COLORS = C;
+
+  function fit(cv) {
+    const r = Math.min(window.devicePixelRatio || 1, 3), w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+    const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0);
+    g.fillStyle = C.paper; g.fillRect(0, 0, w, h);
+    return { g, w, h };
+  }
+  function path(g, f, a, b, X, Y, n) {
+    g.beginPath(); let pen = false;
+    for (let i = 0; i <= n; i++) {
+      const u = a + (b - a) * i / n, v = f(u);
+      if (!isFinite(v)) { pen = false; continue; }
+      const y = Math.max(-1e4, Math.min(1e4, Y(v)));
+      if (pen) g.lineTo(X(u), y); else g.moveTo(X(u), y); pen = true;
+    }
+    g.stroke();
+  }
+  const label = (g, s, x, y, o) => { o = o || {}; g.font = `${o.i ? 'italic ' : ''}${o.b ? '700 ' : ''}${o.s || 11}px ${o.m ? MATH : FONT}`; g.fillStyle = o.c || C.axis; g.textAlign = o.a || 'center'; g.textBaseline = o.v || 'middle'; g.fillText(s, x, y); };
+
+  /* y-x グラフ。o: { curves:[{f,color,width,dash}], beads, t, probe, small, ymax } */
+  function wave(cv, o) {
+    const { g, w, h } = fit(cv), ym = o.ymax || 4.4, W = WM.W;
+    const l = o.small ? 12 : 26, r = 14, X = (x) => l + (w - l - r) * x / W, Y = (y) => h / 2 - y / ym * (h / 2 - 4);
+    const step = o.small ? 2 : 1;
+    g.lineWidth = 1; g.strokeStyle = C.grid; g.beginPath();
+    for (let x = 0; x <= W; x++) { const p = Math.round(X(x)) + 0.5; g.moveTo(p, 0); g.lineTo(p, h); }
+    for (let y = -4; y <= 4; y += step) { const p = Math.round(Y(y)) + 0.5; g.moveTo(l, p); g.lineTo(w - r, p); }
+    g.stroke();
+    g.strokeStyle = C.axis; g.beginPath(); g.moveTo(X(0) + 0.5, 0); g.lineTo(X(0) + 0.5, h); g.moveTo(X(0), Math.round(Y(0)) + 0.5); g.lineTo(w - 4, Math.round(Y(0)) + 0.5); g.stroke();
+    if (!o.small) {
+      for (let x = 2; x <= W; x += 2) label(g, String(x), X(x), Y(0) + 10);
+      [-4, -2, 2, 4].forEach((y) => label(g, String(y).replace('-', '−'), l - 4, Math.max(8, Math.min(h - 8, Y(y))), { a: 'right' }));
+      label(g, 'x〔m〕', w - 4, Y(0) + 24, { a: 'right', c: C.x, b: 1 }); label(g, 'y〔m〕', X(0) + 5, 9, { a: 'left', b: 1 });
+    }
+    (o.curves || []).forEach((c) => {
+      g.strokeStyle = c.color; g.fillStyle = c.color; g.lineWidth = c.width || 3; g.lineJoin = 'round'; g.setLineDash(c.dash || []);
+      if (o.beads && c.beads !== false) {
+        g.globalAlpha = 0.25; g.lineWidth = 1.5; if (c.thread !== false) path(g, c.f, 0, W, X, Y, 200); g.globalAlpha = 1; g.setLineDash([]);
+        for (let x = 0; x <= W; x++) {
+          const v = c.f(x); if (!isFinite(v)) continue;
+          const on = !o.lit || o.lit.includes(x);
+          g.globalAlpha = on ? 1 : 0.22; g.fillStyle = c.beadColor ? c.beadColor(x) : c.color;
+          g.beginPath(); g.arc(X(x), Y(v), (o.small ? 4.5 : 6.5) * (o.lit && on ? 1.25 : 1), 0, 7); g.fill();
+        }
+        g.globalAlpha = 1;
+      } else path(g, c.f, 0, W, X, Y, 400);
+      g.setLineDash([]);
+    });
+    if (o.probe !== undefined && o.probe !== null && o.probeF) {
+      const x = o.probe, v = o.probeF(x);
+      g.strokeStyle = C.x; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(X(x), 4); g.lineTo(X(x), h - 4); g.stroke(); g.setLineDash([]);
+      if (isFinite(v)) {
+        g.fillStyle = C.x; g.beginPath(); g.arc(X(x), Y(v), 5, 0, 7); g.fill();
+        const s = `x = ${x.toFixed(1)}   y = ${v.toFixed(2).replace('-', '−')}`;
+        g.font = `700 13px ${FONT}`; const tw = g.measureText(s).width + 14, bx = Math.max(l, Math.min(w - r - tw, X(x) - tw / 2)), by = Y(v) > h / 2 ? 6 : h - 30;
+        g.fillStyle = C.ink; g.fillRect(bx, by, tw, 24); label(g, s, bx + tw / 2, by + 12.5, { c: '#fff', s: 13, b: 1 });
+      }
+    }
+    if (o.note) { label(g, o.note, (X(0) + X(W)) / 2, h * 0.28, { s: 14, c: C.axis }); }
+    return { toX: (px) => Math.max(0, Math.min(W, (px - l) / (w - l - r) * W)) };
+  }
+
+  /* y-t図。o: { curves:[{f,color,width,dash}], tmax, t, joint, upto, gap:[t1,t2,y,text] } */
+  function time(cv, o) {
+    const { g, w, h } = fit(cv), ym = o.ymax || 2.6, l = 26, r = 12, X = (t) => l + (w - l - r) * t / o.tmax, Y = (y) => (h - 14) / 2 - y / ym * ((h - 14) / 2 - 4);
+    const step = o.tmax > 24 ? 5 : o.tmax > 13 ? 2 : 1;
+    g.strokeStyle = C.grid; g.lineWidth = 1; g.beginPath();
+    for (let t = 0; t <= o.tmax + 1e-6; t += step) { const p = Math.round(X(t)) + 0.5; g.moveTo(p, 0); g.lineTo(p, h - 14); }
+    for (let y = -2; y <= 2; y++) { const p = Math.round(Y(y)) + 0.5; g.moveTo(l, p); g.lineTo(w - r, p); }
+    g.stroke();
+    g.strokeStyle = C.axis; g.beginPath(); g.moveTo(X(0) + 0.5, 0); g.lineTo(X(0) + 0.5, h - 14); g.moveTo(X(0), Math.round(Y(0)) + 0.5); g.lineTo(w - 2, Math.round(Y(0)) + 0.5); g.stroke();
+    for (let t = step; t <= o.tmax + 1e-6; t += step) if (X(t) < w - 46) label(g, String(+t.toFixed(1)), X(t), h - 7);
+    label(g, 't〔s〕', w - 2, h - 7, { a: 'right', c: C.t, b: 1 }); label(g, 'y', 10, 10, { b: 1, i: 1, m: 1, s: 14 });
+    [-2, 2].forEach((y) => label(g, String(y).replace('-', '−'), l - 4, Y(y), { a: 'right' }));
+    if (o.joint) { g.strokeStyle = C.t; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(o.joint), 0); g.lineTo(X(o.joint), h - 14); g.stroke(); g.setLineDash([]); }
+    (o.curves || []).forEach((c) => {
+      g.strokeStyle = c.color; g.lineWidth = c.width || 2.5; g.setLineDash(c.dash || []);
+      const end = Math.min(o.tmax, o.upto === undefined || c.full ? o.tmax : o.upto);
+      if (o.joint && !c.smooth) { path(g, (t) => c.f(t), 0, Math.min(end, o.joint - 1e-6), X, Y, 300); if (end > o.joint) { const j = o.joint; g.beginPath(); g.moveTo(X(j), Y(c.f(j - 1e-9))); g.lineTo(X(j), Y(c.f(j))); g.stroke(); path(g, (t) => c.f(t), j, end, X, Y, 300); } }
+      else path(g, c.f, 0, end, X, Y, 500);
+      g.setLineDash([]);
+      if (o.upto !== undefined && !c.full) { g.fillStyle = c.color; g.beginPath(); g.arc(X(end), Y(c.f(end - 1e-9)), 5, 0, 7); g.fill(); }
+    });
+    if (o.t !== undefined) { g.strokeStyle = C.t; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(o.t), 0); g.lineTo(X(o.t), h - 14); g.stroke(); }
+    if (o.gap) {
+      const [a, b, y, s] = o.gap;
+      g.strokeStyle = C.ink; g.fillStyle = C.ink; g.lineWidth = 1.5; const p = X(a), q = X(b), yy = Y(y), d = Math.sign(q - p) || 1;
+      g.beginPath(); g.moveTo(p, yy); g.lineTo(q, yy); g.moveTo(q - 5 * d, yy - 4); g.lineTo(q, yy); g.lineTo(q - 5 * d, yy + 4); g.stroke();
+      label(g, s, Math.max(p, q) + 5, yy, { a: 'left', b: 1, c: C.ink, s: 12 });
+    }
+  }
+
+  /* 輪の表示：画面の両端をつないで丸める */
+  function ring(cv, f, color) {
+    const { g, w, h } = fit(cv), cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2, r0 = R * 0.66, k = R * 0.13;
+    const P = (x, y) => { const a = -Math.PI / 2 + 2 * Math.PI * x / WM.W, r = r0 + k * y; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+    g.strokeStyle = C.grid; g.lineWidth = 1; [-2, 0, 2].forEach((y) => { g.beginPath(); g.arc(cx, cy, r0 + k * y, 0, 7); g.stroke(); });
+    g.strokeStyle = C.x; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(...P(0, -2.6)); g.lineTo(...P(0, 2.6)); g.stroke(); g.setLineDash([]);
+    label(g, 'つなぎ目', cx, cy - r0 + 2.2 * k + 18, { c: C.x, b: 1 }); label(g, 'x = 0 と 10', cx, cy - r0 + 2.2 * k + 32, { c: C.x });
+    if (!f) return;
+    g.strokeStyle = color; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath();
+    for (let i = 0; i <= 400; i++) { const x = WM.W * i / 400, y = Math.max(-4, Math.min(4, f(x))); if (!isFinite(y)) return; const p = P(x, y); if (i) g.lineTo(...p); else g.moveTo(...p); }
+    g.stroke();
+    g.fillStyle = color; [0, WM.W].forEach((x) => { const p = P(x, Math.max(-4, Math.min(4, f(x)))); g.beginPath(); g.arc(p[0], p[1], 4.5, 0, 7); g.fill(); });
+  }
+
+  WM.graph = { wave, time, ring };
+})(window);

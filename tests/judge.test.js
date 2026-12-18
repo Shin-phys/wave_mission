@@ -1,0 +1,92 @@
+/* 実行: node tests/judge.test.js */
+const WM = require('../js/expr.js');
+require('../js/judge.js');
+const { toRow, toText, compile } = WM.expr;
+const { J, wave, oddName } = WM.judge;
+
+let bad = 0, n = 0;
+const C = (s) => compile(toRow(s));
+const F = (c, env) => (x, t) => c.fn(Object.assign({ x, t }, env));
+function run(name, src, ctx) {
+  const c = C(src);
+  if (!c.fn) return { ok: false, msg: c.err, checks: [] };
+  return J[name](F(c), c, ctx || {});
+}
+function is(label, got, want) { n++; if (got !== want) { bad++; console.log('NG', label, '→', got, '（期待', want, '）'); } }
+function ok(name, src, ctx, variant) {
+  const r = run(name, src, ctx); is(`${name} ${src}`, r.ok, true);
+  if (variant) is(`${name} ${src} variant`, r.variant, variant);
+}
+function ng(name, src, re, ctx) {
+  const r = run(name, src, ctx); is(`${name} ${src}`, r.ok, false);
+  n++; if (!re.test(r.msg)) { bad++; console.log('NG', name, src, 'の言葉:', r.msg); }
+}
+
+/* 式の読み取り */
+is('分数', C('y={2π|4}').fn({}), Math.PI / 2);
+is('かけ算の省略', C('y=2π(t-{x|2})').fn({ x: 2, t: 3 }), 4 * Math.PI);
+is('閉じ忘れ', C('y=sin(t').fn({ t: 0 }), 0);
+is('符号つきの枠', C('y=(t[-{x|2}])').fn({ t: 3, x: 2 }), 2);
+is('枠は先に計算', C('y=[1+1]t').fn({ t: 3 }), 6);
+is('引く負の数', C('y=3*-2').fn({}), -6);
+is('空の枠', C('y=[]t').kind, 'error');
+is('y=なし', C('sin(t)').kind, 'value');
+is('左が y でない', C('x=t').kind, 'error');
+is('文字', toText(toRow('y=2sin({2πt|3}-{2πx|10})')), 'y = 2 sin(2πt/3 − 2πx/10)');
+
+is('枠を外す', toText(WM.expr.unbox(toRow('y=[1+1]t'))), 'y = (1 + 1)t');
+is('枠を外す', toText(WM.expr.unbox(toRow('y=t[-{x|2}]'))), 'y = t − x/2');
+
+/* 正解 */
+ok('M1a', 'sin(t)'); ok('M1b', 'y=sin(t)');
+ok('M3', 'y=sin(t)', { L: 2 * Math.PI, changedL: true }, 'L'); ok('M3', 'y=sin(t)', { L: 6.28, changedL: true });
+ok('M3', 'y=sin({2πt|10})', { L: 10 }, 'f'); ok('M3', 'y=sin(πt)', { L: 10 });
+ok('M4', 'y=sin({2πt|3})'); ok('M4', 'y=sin({2π|3}t)'); ok('M4', 'y=sin({2*3.14*t|3})');
+ok('M5', 'y=2sin({2πt|3})');
+ok('M6', 'y=2sin({2πt|3}+{π|2})', {}, 'sin'); ok('M6', 'y=2cos({2πt|3})', {}, 'cos');
+ok('M7', 'y=2sin({2πt|3}+{π|6})', {}, 'up'); ok('M7', 'y=2sin({2πt|3}+{5π|6})', {}, 'down');
+ok('M9', 'y=2sin({2π(t-0.5)|3})'); ok('M9', 'y=2sin({2πt|3}-{π|3})');
+ok('M10', 'y=2sin({2π(t-{x|2})|3})'); ok('M10', 'y=2sin({2πt|3}-{2πx|6})');
+is('M10 近道', run('M10', 'y=2sin({2πt|3}-{2πx|10})').goal, true);
+ok('M11', 'y=2sin({2π(t+{x|2})|3})');
+ok('M12', 'y=2sin({2πt|3}-{2πx|10})'); ok('M12', 'y=2sin({2π(t-0.3x)|3})');
+ok('M13', 'y=2sin({2πt|3}-{2πx|4})');
+is('M14', J.order(F(C('y=3sin({2πt|5}-{2πx|4})')), { A: 3, T: 5, L: 4 }).ok, true);
+
+/* 誤答と返す言葉 */
+ng('M1a', 'y=sin(t)', /付けずに/); ng('M1b', 'sin(t)', /先頭/);
+ng('M3', 'y=sin({πt|10})', /跳ね返った/, { L: 10 }); ng('M3', 'y=sin(t)', /約0.54 m/, { L: 10 }); ng('M3', 'y=sin(t)', /6秒では/, { L: 6 });
+ng('M4', 'y=sin({3πt|2})', /約1.33 s/); ng('M4', 'y=sin({4πt|3})', /2往復/); ng('M4', 'y=sin({360t|3})', /ラジアン/);
+ng('M5', 'y=sin({2πt|3})', /1 m/);
+ng('M6', 'y=2sin({2πt|3})', /0 m から/); ng('M6', 'y=2sin({2πt|3})+2', /中心/);
+ng('M9', 'y=2sin({2πt|3})-0.5', /0.5 m下/); ng('M9', 'y=2sin({2πt|3}-0.5)', /約0.24 s/); ng('M9', 'y=2sin({2π(t+0.5)|3})', /早く/); ng('M9', 'y=2sin({2πt|3})', /同時/);
+ng('M10', 'y=2sin({2π(t-2x)|3})', /2 s遅れて/); ng('M10', 'y=2sin({2π({x|2}-t)|3})', /原点/); ng('M10', 'y=2sin({2π(t+{x|2})|3})', /左へ/);
+ng('M10', 'y=2sin(tx)', /形が変わ/); ng('M10', 'y=2sin({2πt|3})', /水平/); ng('M10', 'y=2sin(x)', /止まって/);
+ng('M11', 'y=2sin({2π(t-{x|2})|3})', /右へ/);
+ng('M12', 'y=2sin({2πt|3}-{πx|10})', /π/); ng('M12', 'y=2sin({2πt|3}-{4πx|10})', /2つ/); ng('M12', 'y=2sin({2πt|3}-{2πx|6})', /6 m/);
+is('M12 片方だけ✓', run('M12', 'y=2sin({2πt|3}-{4πx|10})').checks.map((c) => c.ok).join(), 'true,false');
+is('M12 ✓なし', run('M12', 'y=2sin({2πt|3}-{2πx|6})').checks.map((c) => c.ok).join(), 'false,false');
+ng('M13', 'y=2sin({2πt|3}-8πx)', /0.25 m/);
+
+/* 文字式 */
+const g = (e) => wave({ A: e.A, T: e.T, L: e['λ'] });
+const L = (s, ls) => J.letters(C(s), ls || ['A', 'T', 'λ'], g);
+is('一般式', L('y=Asin({2πt|T}-{2πx|λ})').ok, true);
+is('くくった形', L('y=Asin(2π({t|T}-{x|λ}))').ok, true);
+is('v の形', L('y=Asin({2π(t-{x|v})|T})').variant, 'v'); is('v の形', L('y=Asin({2π(t-{x|v})|T})').ok, true);
+is('f の形', L('y=Asin(2πf(t-{x|v}))').ok, true);
+is('段階1', L('y=2sin({2πt|3}-{2πx|λ})', ['λ']).ok, true); is('段階1は段階2を通らない', L('y=2sin({2πt|3}-{2πx|λ})', ['T', 'λ']).ok, false);
+is('T と λ が逆', /T を変えたら、波長/.test(L('y=Asin({2πt|λ}-{2πx|T})').msg), true);
+is('A なし', /A を変えても/.test(L('y=2sin({2πt|T}-{2πx|λ})').msg), true);
+is('向きが逆', L('y=Asin({2πx|λ}-{2πt|T})').ok, false);
+
+/* 定常波・図鑑 */
+const f = (s) => F(C(s));
+is('E3', J.E3(f('y=2sin({2πt|3}-{2πx|10})'), f('y=2sin({2πt|3}+{2πx|10})')).ok, true);
+is('E3 同じ向き', J.E3(f('y=2sin({2πt|3}-{2πx|10})'), f('y=2sin({2πt|3}-{2πx|10})')).ok, false);
+is('図鑑1', oddName(f('y=2sin(tx)')), '形が変わり続ける波'); is('図鑑2', oddName(f('y=xsin(t)')), '右ほど大きくゆれる線');
+is('図鑑3', oddName(f('y=tsin(x)')), 'だんだん大きくなる波'); is('図鑑4', oddName(f('y=2sin(x)')), '止まった波');
+is('図鑑5', oddName(f('y=2sin(t)sin(x)')), 'その場でゆれる波'); is('図鑑6', oddName(f('y=2sin(t-x)')), '');
+
+console.log(bad ? `${n}件中 ${bad}件 失敗` : `${n}件すべて成功`);
+process.exit(bad ? 1 : 0);

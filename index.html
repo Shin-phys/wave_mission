@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16283a">
+<meta name="description" content="関数を入力しながら、進行波の式を自分で組み立てる高校物理の学習アプリ">
+<title>波の式ミッション</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/layout.css">
+</head>
+<body>
+
+<!-- はじめの画面 -->
+<section id="home" class="home">
+  <div class="home-in">
+    <h1>波の式ミッション</h1>
+    <p class="lead">この波を、式で作ろう。</p>
+    <canvas id="heroWave" aria-label="ゴールの波。右へ進んでいる"></canvas>
+    <p class="spec">振幅2 m、周期3 s、波長10 mの、右向きの進行波</p>
+    <div class="modes">
+      <button class="mode" data-mode="normal"><b>ノーマル</b><span>小さな問いを順に解いて進む</span><i></i></button>
+      <button class="mode" data-mode="hard"><b>ハード</b><span>目標だけを手がかりに、自分で式を探す</span><i></i></button>
+    </div>
+  </div>
+</section>
+
+<!-- ミッションの画面 -->
+<div id="app" class="app" hidden>
+  <header class="bar">
+    <button id="menuBtn" class="bar-btn" aria-label="メニューを開く"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+    <div class="bar-title"><span id="barMode"></span><strong id="barName"></strong></div>
+    <div id="track" class="track" role="img"></div>
+  </header>
+
+  <section class="stage" aria-label="グラフ">
+    <div class="goal" id="goal">
+      <button id="goalBtn" class="goal-btn" aria-expanded="false" aria-controls="goalBody"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4l3.5 4 3.5-4"/></svg><span id="goalWord">ゴールを見る</span></button>
+      <div class="tools" id="tools">
+        <button id="beads" class="chip" aria-pressed="false">玉</button>
+        <button id="ytBtn" class="chip" aria-pressed="false">y-t図</button>
+        <button id="ringBtn" class="chip" aria-pressed="false">輪</button>
+      </div>
+      <div id="goalBody" hidden>
+        <p>振幅2 m、周期3 s、波長10 mの、右向きの進行波</p>
+        <canvas id="goalCv" aria-label="ゴールの波のグラフ"></canvas>
+        <label id="overRow" class="check"><input type="checkbox" id="over"> 自分のグラフに重ねる</label>
+      </div>
+    </div>
+    <div class="views" id="views">
+      <canvas id="graph" class="graph" aria-label="自分の式のグラフ"></canvas>
+      <figure id="panel" class="panel" hidden><canvas id="panelCv"></canvas><figcaption id="panelCap"></figcaption></figure>
+    </div>
+    <div class="time">
+      <button id="play" class="round" aria-label="再生"></button>
+      <input id="t" type="range" min="0" max="10" step="0.01" value="0" aria-label="時刻 t">
+      <output id="tOut">t = 0.00 s</output>
+      <button id="slow" class="chip" aria-pressed="false">ゆっくり</button>
+    </div>
+    <div id="vars" class="vars"></div>
+  </section>
+
+  <main id="mission" class="mission" aria-live="polite"></main>
+
+  <section class="dock" id="dock" aria-label="式の入力">
+    <div id="feed" class="feed" role="status" hidden></div>
+    <div id="fields" class="fields"></div>
+    <div id="keys" class="keys"></div>
+  </section>
+</div>
+
+<dialog id="sheet" class="sheet"></dialog>
+<dialog id="menu" class="sheet menu"></dialog>
+
+<noscript>このアプリには JavaScript が必要です。</noscript>
+<script src="js/expr.js"></script>
+<script src="js/judge.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/graph.js"></script>
+<script src="js/missions.js"></script>
+<script src="js/keypad.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

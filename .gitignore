@@ -1,0 +1,4 @@
+node_modules/
+__pycache__/
+worksheet/src/*.png
+.DS_Store
