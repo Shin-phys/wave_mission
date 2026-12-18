@@ -93,7 +93,7 @@
 .mitem { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; text-align: left; } .mitem:disabled { color: #8496a3; } .mitem i { font-style: normal; width: 20px; color: var(--mine); font-weight: 700; } .mitem.here span { font-weight: 700; text-decoration: underline; text-underline-offset: 5px; } .mitem em { font-style: normal; color: var(--goal-ink); }
 .zukan { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .zukan figure { min-width: 0; } .zukan canvas { height: 84px; border: 1px solid var(--line); } .zukan figcaption { font-size: 13px; overflow-x: auto; } .zukan .math { display: block; }
 
-@media (max-height: 740px) and (max-width: 899px) { .key { height: 38px; } .ask { font-size: 17px; } .field .math { min-height: 52px; } .track { padding-bottom: 5px; } .bar-btn { height: 38px; } .goal canvas { height: 66px; } }
+@media (max-height: 740px) and (max-width: 899px) { .key { height: 38px; } .letters:not([hidden]) .key, .letters:not([hidden]) + .grid .key { height: 33px; } .ask { font-size: 17px; } .field .math { min-height: 52px; } .track { padding-bottom: 5px; } .bar-btn { height: 38px; } .goal canvas { height: 66px; } }
 @media (max-height: 620px) and (max-width: 899px) { .graph, .panel { height: 106px; } .views.with-ring { grid-template-columns: 1fr 106px; } .stage { gap: 3px; padding-block: 3px 2px; } .key { height: 33px; } .time .round { width: 32px; height: 32px; } .chip, .goal-btn { min-height: 32px; } .ask { font-size: 16px; line-height: 1.45; } .mission { padding-top: 6px; } }
 @media (min-height: 900px) and (max-width: 899px) { .graph, .panel { height: 30vh; } .views.with-ring { grid-template-columns: 1fr 30vh; } .goal canvas { height: 110px; } }
 

@@ -14,12 +14,13 @@ function build(teacher) {
   const H = (s) => new D.Paragraph({ heading: D.HeadingLevel.HEADING_2, children: [T(s)] });
   const img = (n, w, h) => new D.ImageRun({ type: 'png', data: fs.readFileSync(`${__dirname}/fig_${n}${teacher ? '_ans' : ''}.png`), transformation: { width: w * 37.8, height: h * 37.8 }, altText: { title: 'y-t図の軸', description: 'y-t図をかくための軸', name: n } });
   const cell = (c, w, o) => new D.TableCell(Object.assign({ children: c, width: { size: cm(w), type: D.WidthType.DXA }, borders: NB, margins: { top: 0, bottom: 0, left: 40, right: 40 } }, o));
-  const line = (i) => P([T('')], { border: { bottom: { style: D.BorderStyle.SINGLE, size: 4, color: '8FA3B0', space: 1 + i % 2 } }, spacing: { before: 0, after: 0, line: 420, lineRule: D.LineRuleType.AUTO } });
+  const rule = { style: D.BorderStyle.SINGLE, size: 4, color: '8FA3B0' };
+  const lines = (n) => new D.Table({ width: { size: cm(17), type: D.WidthType.DXA }, columnWidths: [cm(17)], borders: { top: none, left: none, right: none, bottom: rule, insideHorizontal: rule, insideVertical: none }, rows: Array.from({ length: n }, () => new D.TableRow({ height: { value: cm(0.85), rule: D.HeightRule.EXACT }, children: [cell([P([T('')])], 17, { borders: { top: none, left: none, right: none, bottom: rule } })] })) });
   const row = (cells, ws, h) => new D.Table({ width: { size: cm(17), type: D.WidthType.DXA }, columnWidths: ws.map(cm), borders: Object.assign({ insideHorizontal: none, insideVertical: none }, NB), rows: [new D.TableRow(Object.assign({ children: cells }, h ? { height: { value: cm(h), rule: D.HeightRule.ATLEAST } } : {}))] });
   const box = { style: D.BorderStyle.SINGLE, size: 6, color: '16283A' };
   const why = teacher
     ? [P([A('x の情報が式に入ると、場所によって y の値が変わるから。')]), P([A('x〔m〕の点は、原点より x/v〔s〕遅れて同じ動きをする。隣ほど遅れて振動するので、波の形になって進む。')])]
-    : [line(0), line(1), line(2)];
+    : [lines(3)];
   return new D.Document({
     creator: '波の式ミッション', title: '波の式ミッション ワークシート',
     styles: {
