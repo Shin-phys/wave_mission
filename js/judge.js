@@ -123,6 +123,11 @@
       if (!same(f, osc(1, PI2), 1, PI2)) return out([chk('式は y = sin t のまま', false)], 'ここでは式を変えずに、くり返す時間だけを変えよう。');
       return J.M3(f, c, ctx);
     },
+    /* 2段目：10 s のまま、式を変えてつなぐ。何往復もする式は「つながった」までは認める */
+    M3one(f, c, ctx) {
+      const r = J.M3(f, c, ctx), n = r.ok ? ctx.L / measure(f).T : 0, one = r.ok && near(n, 1);
+      return out([chk('つなぎ目がなくなった', r.ok), chk(`${num(ctx.L)} sでちょうど1往復`, one)], r.ok ? `つながった。でも、${num(ctx.L)} sで${num(n)}往復している。ちょうど1往復にするには？` : r.msg);
+    },
     /* 時間のつなぎ目。L はくり返す時間 */
     M3(f, c, ctx) {
       const L = ctx.L, m = measure(f);
@@ -228,16 +233,11 @@
       return r;
     },
     /* 空間のつなぎ目とゴール */
+    /* ゴールの波と比べる。周期は合っているので、残る違いは波長だけ */
     goal(f) {
-      const ss = lin(0, 3, 13).map((t) => seam((x) => f(x, t), WM.W));
-      const m = measure(f), joint = ss.every((s) => s.value || Math.abs(s.jump) < 0.1) && ss.every((s) => s.slope) && m.hasX;
-      const goal = same(f, wave(WM.GOAL), 2, 3), o = waveChecks(f, WM.GOAL);
-      let msg = o.msg;
-      if (joint && m.travel && m.v > 0 && near(m.T, 3) && !near(m.L, 10)) msg = `つなぎ目は合格。ゴールの波と見比べると、画面の中の波の数は？（いまは${num(10 / m.L)}つ）`;
-      else if (m.travel && m.v > 0 && near(m.T, 3) && near(m.L, 20)) msg = 'つなぎ目で上下が逆になる。x = 10 m の玉は、まだ半周期ぶんしか遅れていない。';
-      else if (m.travel && m.v > 0 && near(m.T, 3)) msg = `波長が${num(m.L)} mになっている。右端の x = 10 m の玉は、ちょうど1周期ぶん遅れている？`;
-      const r = out([chk('つなぎ目が滑らか', joint), chk('ゴールの波と重なる', goal)], msg);
-      return r;
+      const m = measure(f), go = m.travel && m.v > 0, o = waveChecks(f, WM.GOAL), T = near(m.T, 3), good = same(f, wave(WM.GOAL), 2, 3);
+      const msg = go && T && !near(m.L, 10) ? `いまの波は、${num(m.L)} mで1回くり返している。ゴールの波は、何mで1回？` : o.msg;
+      return out([chk('ゴールの波と、周期が同じ', T), chk('ゴールの波と重なる', good)], msg);
     },
     len4(f) { return J.order(f, { A: 2, T: 3, L: 4 }); },
     order(f, o) {

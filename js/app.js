@@ -263,7 +263,7 @@
     ask(m.quiz || []);
     S.vars = { A: 2, T: 3, 'λ': 4 };
     S.play = !(m.pause || calm);
-    S.beads = m.beads || false;
+    S.beads = m.beads || false; S.over = !!(m.over || S.overBy);
     S.goal = false; S.panel = m.panel || null;
     store.cur = m.id; save();
     hideFeed(); buildFields(); renderBar(); renderMission(); renderTools();
@@ -536,7 +536,7 @@
   $('ytBtn').onclick = () => { S.panel = S.panel === 'yt' ? null : 'yt'; renderTools(); };
   $('ringBtn').onclick = () => { S.panel = S.panel === 'ring' ? null : 'ring'; renderTools(); };
   $('goalBtn').onclick = () => { S.goal = !S.goal; renderTools(); };
-  $('over').onchange = (e) => { S.over = e.target.checked; };
+  $('over').onchange = (e) => { S.over = S.overBy = e.target.checked; };
   $('t').oninput = (e) => { S.play = false; S.t = +e.target.value; renderTools(); };
   const g = $('graph');
   const trace = (e) => { if (view1 && (e.buttons || e.type === 'pointerdown')) S.probe = Math.round(view1.toX(e.clientX - g.getBoundingClientRect().left) * 10) / 10; };
