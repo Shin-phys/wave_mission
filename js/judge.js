@@ -75,11 +75,11 @@
   }
 
   /* つなぎ目：両端の値と傾きの差 */
-  function seam(g, L) {
+  function seam(g, L, tol) {
     const h = 1e-4, us = lin(0, L, 201);
     const d = (u) => (g(u + h) - g(u - h)) / (2 * h);
     const mv = Math.max(...us.map((u) => Math.abs(g(u))), 1e-6), md = Math.max(...us.map((u) => Math.abs(d(u))), 1e-6);
-    return { jump: g(L) - g(0), value: Math.abs(g(L) - g(0)) / mv < WM.TOL, slope: Math.abs(d(L) - d(0)) / md < WM.TOL };
+    return { jump: g(L) - g(0), value: Math.abs(g(L) - g(0)) / mv < (tol || WM.TOL), slope: Math.abs(d(L) - d(0)) / md < WM.TOL };
   }
 
   const out = (checks, msg, variant) => ({ ok: checks.every((c) => c.ok), checks, msg: msg || '', variant });
@@ -123,9 +123,9 @@
       const L = ctx.L, m = measure(f);
       if (m.hasX || !m.hasT) return out([chk('水平な線が往復する', false)], m.hasX ? 'いまは水平な線のまま考えよう。x は使わない。' : '線が動いていない。式に t を入れよう。');
       if (!(L >= 0.5)) return out([chk('くり返す時間が0.5 s以上', false)], 'くり返す時間が短すぎる。');
-      const s = seam((t) => f(0, t), L);
+      const s = seam((t) => f(0, t), L, 0.01);                       // 6.3 s では通さず、2π まで絞らせる
       const list = [chk('終わりと始まりで、高さが同じ', s.value), chk('終わりと始まりで、動く向きと速さが同じ', s.slope)];
-      let msg = `つなぎ目で${num(Math.abs(s.jump))} m跳ぶ。`;
+      let msg = `${Math.abs(s.jump) < 0.1 && s.slope ? 'あと少し。まだ' : 'つなぎ目で'}${num(Math.abs(s.jump))} m跳ぶ。`;
       if (s.value && !s.slope) msg = 'つながったけれど、跳ね返った。終わりの瞬間、線はどちらへ動いていた？';
       else if (near(L, 6) && Math.abs(L - 6) < 0.01) msg = `6秒ではまだ${num(Math.abs(s.jump))} m跳ぶ。1往復は、6秒より少しだけ長い。`;
       return out(list, msg, ctx.changedL ? 'L' : 'f');

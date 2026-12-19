@@ -49,7 +49,8 @@
 .views { display: grid; gap: 6px; } .views > * { min-width: 0; }
 .views.with-yt { grid-template-columns: 4fr 5fr; } .views.with-ring { grid-template-columns: 1fr clamp(150px, 23vh, 190px); }
 .graph, .panel { height: clamp(150px, 23vh, 190px); border: 1px solid var(--line); background: var(--paper); }
-.graph { touch-action: pan-y; }
+.graph { touch-action: pan-y; } .time[hidden] { display: none; }
+#panelCv.drag { touch-action: none; cursor: grab; } #panelCv.drag:active { cursor: grabbing; } .views.zoomed .panel { height: clamp(190px, 31vh, 260px); }
 .panel { display: flex; flex-direction: column; } .panel canvas { flex: 1; min-height: 0; } .panel figcaption { display: none; }
 .time { display: flex; align-items: center; gap: 8px; } .time .round { width: 38px; height: 38px; } .time input { flex: 1; } .time output { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--t); font-weight: 700; width: 82px; text-align: right; }
 .vars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 14px; } .vars:empty { display: none; }
@@ -69,7 +70,7 @@
 .field .math > .mrow { flex: none; }
 .field.small .math { min-height: 44px; font-size: 21px; flex: 0 1 auto; min-width: 64px; }
 .field .math.on { box-shadow: inset 0 -3px 0 var(--mine); }
-.field .reset, .field .fold { min-height: 36px; font-size: 13px; padding: 2px 11px; flex: none; } .field.small .reset { margin-left: auto; } .fold svg { width: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.field .reset, .field .fold { min-height: 36px; font-size: 13px; padding: 2px 11px; flex: none; } .mission > .again { margin-top: 10px; } .field.read { padding-block: 4px; } .field.read .math { min-width: 110px; } .field.read .fold { margin-left: auto; } .field.small .reset { margin-left: auto; } .fold svg { width: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .val { font: 700 21px var(--sans); font-variant-numeric: tabular-nums; flex: none; } .val:empty { display: none; }
 .dock.quiet { padding: 0 8px env(safe-area-inset-bottom); } .dock.quiet .math { cursor: default; }
 .keys { padding-top: 7px; display: grid; gap: 5px; }

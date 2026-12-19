@@ -99,6 +99,37 @@
     }
   }
 
+  /* y-t図を横に拡大して見せる。上の帯は全体で、枠がいま見ている範囲。o: { f, from, span, tmax } */
+  const STRIP = 34, ZL = 26, ZR = 12;
+  function zoom(cv, o) {
+    const { g, w, h } = fit(cv), top = STRIP + 6, bot = h - 16, mid = (top + bot) / 2, pw = w - ZL - ZR;
+    const A = (t) => ZL + pw * t / o.tmax, B = (y) => STRIP / 2 - y * (STRIP / 2 - 4);
+    g.strokeStyle = C.ref; g.lineWidth = 1; g.beginPath(); g.moveTo(A(0), B(0)); g.lineTo(A(o.tmax), B(0)); g.stroke();
+    g.strokeStyle = C.mine; g.lineWidth = 1.5; path(g, o.f, 0, o.tmax, A, B, 300);
+    g.fillStyle = 'rgba(22,40,58,.12)'; g.fillRect(A(0), 0, A(o.from) - A(0), STRIP); g.fillRect(A(o.from + o.span), 0, A(o.tmax) - A(o.from + o.span), STRIP);
+    g.strokeStyle = C.ink; g.lineWidth = 2; g.strokeRect(A(o.from), 1, A(o.from + o.span) - A(o.from), STRIP - 2);
+
+    const X = (t) => ZL + pw * (t - o.from) / o.span, Y = (y) => mid - y / 1.25 * (bot - top) / 2, px = pw / o.span / 10;      // px：0.1 s の幅
+    const step = [1, 2, 5, 10].find((n) => n * px >= 30) || 10, end = o.from + o.span;
+    g.save(); g.beginPath(); g.rect(ZL, top, pw, h - top); g.clip();
+    for (let i = Math.ceil(o.from * 10 - 1e-6); i <= end * 10 + 1e-6; i++) {
+      if (i % 10 && px < 6) continue;
+      const p = Math.round(X(i / 10)) + 0.5;
+      g.strokeStyle = i % 10 ? C.grid : C.ref; g.lineWidth = 1; g.beginPath(); g.moveTo(p, top); g.lineTo(p, bot); g.stroke();
+      g.strokeStyle = C.axis; g.beginPath(); g.moveTo(p, Y(0) - 4); g.lineTo(p, Y(0) + 4); g.stroke();
+    }
+    g.strokeStyle = C.axis; g.beginPath(); g.moveTo(ZL, Math.round(Y(0)) + 0.5); g.lineTo(w, Math.round(Y(0)) + 0.5); g.stroke();
+    g.strokeStyle = C.mine; g.lineWidth = 3; path(g, o.f, Math.max(0, o.from), Math.min(o.tmax, end), X, Y, 400);
+    g.restore();
+    for (let i = Math.ceil(o.from * 10 - 1e-6); i <= end * 10 + 1e-6; i++) {
+      if (i % step || X(i / 10) > w - 44) continue;
+      label(g, step < 10 ? (i / 10).toFixed(1) : String(i / 10), X(i / 10), h - 8, { b: i % 10 === 0, c: i % 10 ? C.axis : C.ink });
+    }
+    label(g, 't〔s〕', w - 2, h - 8, { a: 'right', c: C.t, b: 1 });
+    [-1, 0, 1].forEach((y) => label(g, String(y).replace('-', '−'), ZL - 5, Y(y), { a: 'right' }));
+    return { perSec: pw / o.span, strip: STRIP, toT: (x) => (x - ZL) / pw * o.tmax };
+  }
+
   /* 輪の表示：画面の両端をつないで丸める */
   function ring(cv, f, color) {
     const { g, w, h } = fit(cv), cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2, r0 = R * 0.66, k = R * 0.13;
@@ -113,5 +144,5 @@
     g.fillStyle = color; [0, WM.W].forEach((x) => { const p = P(x, Math.max(-4, Math.min(4, f(x)))); g.beginPath(); g.arc(p[0], p[1], 4.5, 0, 7); g.fill(); });
   }
 
-  WM.graph = { wave, time, ring };
+  WM.graph = { wave, time, zoom, ring };
 })(window);

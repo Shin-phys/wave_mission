@@ -39,7 +39,7 @@ function build(teacher) {
         H('① 線の動きを y-t図にかく（ミッション「y-t図をかく」）'),
         new D.Paragraph({ spacing: { before: 0, after: 40, line: 240, lineRule: D.LineRuleType.AUTO }, children: [new D.Math({ children: [R('y='), new D.MathFunction({ name: [R('sin')], children: [R('t')] })] }), T(' の線の高さを、t = 0 から10 sまでかこう。0になる点、山、谷に印を付けてから、曲線でつなぐ。')] }),
         P([img('a', 17, 5.6)]),
-        P([T('図から読んだ1往復の時間（周期）　約'), teacher ? A(' 6 ') : T('　　　　'), T('s')]),
+        P([T('図から読んだ1往復の時間（周期）　約'), teacher ? A(' 6 ') : T('　　　　'), T('s　　　アプリで拡大して読んだ値　'), teacher ? A(' 6.2〜6.3 ') : T('　　　　　'), T('s')]),
         H('② 出発点を変えた動きを、先に予想してかく（「最高点から出発」「最高点の半分から出発」）'),
         P([T('振幅2 m、周期3 sの動きをかいてから、アプリで式を作ろう。')]),
         row([

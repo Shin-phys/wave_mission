@@ -48,8 +48,13 @@ def run(b, helped, size, keys):
     for _ in range(25):
         mid = pg.evaluate('WM.debug.S.m.id'); pg.wait_for_timeout(120); snap(mid)
         if mid == 'M2':
-            pg.click('text=かけた。答え合わせをする'); pg.wait_for_timeout(1200); snap('M2b'); minis()
+            pg.click('text=かけた。答え合わせをする'); pg.wait_for_timeout(1200); snap('M2b'); 
             for i in range(3): pg.locator('.selfs input').nth(i).check()
+            pg.click('text=拡大して読む'); pg.wait_for_timeout(1000); snap('M2c')
+            press(['3', '.', '1', '!check']); pg.wait_for_timeout(80); b1 = pg.locator('#panelCv').bounding_box()
+            y = b1['y'] + b1['height'] * .6; x = b1['x'] + b1['width']
+            for _ in range(2): pg.mouse.move(x - 20, y); pg.mouse.down(); pg.mouse.move(x - 20 - b1['width'] * .75, y, steps=6); pg.mouse.up()
+            pg.wait_for_timeout(80); snap('M2d'); press(['6', '.', '2', '5', '!check'])
         elif mid in ('M9', 'E4'): minis()
         else:
             if helped:
