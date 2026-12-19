@@ -201,11 +201,11 @@
       // 先の段階まで満たしていれば、まとめて進む
       const next = stages()[S.stage + 1], keep = WM.expr.clone(fields[0].row);
       if (S.fine && next.judge(now.fn, now.c, {}).ok) { S.stage++; return settle(next.judge(now.fn, now.c, {})); }
-      S.stage++; S.fails = 0; S.hint = 0; S.dir = r.dir || 0;
+      S.stage++; S.mag = S.magv = 1; S.fails = 0; S.hint = 0; S.dir = r.dir || 0;
       if (next.split) { S.split = false; ask([]); }
       if (next.ex) S.ex = false;
       S.said = `${next.pass || '合格。'}${r.goal ? 'しかも、ゴールの波と重なった。' : ''}`;
-      S.keep = keep; renderMission();
+      S.keep = keep; renderMission(); renderTools();
       if (next.tpl !== 'keep') buildFields();
       hideFeed();
       return;
@@ -259,7 +259,7 @@
 
   /* ---------- ミッションの表示 ---------- */
   function start(m) {
-    Object.assign(S, { m, stage: 0, t: 0, fails: 0, hint: 0, split: false, ex: false, fine: false, used: !!store.cleared[m.id] && !store.solo[m.id], dir: 0, trace: null, checks: {}, lit: null, passed: false, slow: false, probe: null, hold: false, keep: null, zoom: null, zk: 0, read: 0, wait: null, asked: -1, said: '' });
+    Object.assign(S, { m, stage: 0, t: 0, fails: 0, hint: 0, split: false, ex: false, fine: false, used: !!store.cleared[m.id] && !store.solo[m.id], dir: 0, trace: null, checks: {}, lit: null, passed: false, slow: false, probe: null, hold: false, keep: null, zoom: null, zk: 0, read: 0, wait: null, asked: -1, said: '', mag: 1, magv: 1 });
     ask(m.quiz || []);
     S.vars = { A: 2, T: 3, 'λ': 4 };
     S.play = !(m.pause || calm);
@@ -340,7 +340,7 @@
     S.m.selfcheck.forEach((s, k) => { const l = el('label', 'check', `<input type="checkbox"> ${esc(s)}`), i = l.firstChild; i.checked = !!S.checks[k]; i.onchange = () => { S.checks[k] = i.checked; ready(); }; r.appendChild(l); });
     h.appendChild(r);
     const go = el('button', 'btn small', '拡大して読む'), ready = () => { go.hidden = !S.m.selfcheck.every((_, k) => S.checks[k]); };
-    go.onclick = () => { S.zoom = S.m.zoom.from; S.zk = calm ? 1 : 0; S.trace = 10; S.play = false; S.hint = 0; buildFields(); renderMission(); renderTools(); };
+    go.onclick = () => { S.zoom = S.m.zoom.from; S.zspan = S.zto = S.m.zoom.span; S.zk = calm ? 1 : 0; S.trace = 10; S.play = false; S.hint = 0; buildFields(); renderMission(); renderTools(); };
     const row = el('div', 'again'); h.appendChild(row); row.appendChild(go); ready();
     const again = el('button', 'link', 'もう一度かくところを見る'); again.onclick = () => { S.trace = 0; S.t = 0; S.play = true; renderTools(); }; row.appendChild(again);
   }
@@ -397,8 +397,8 @@
     $('beads').hidden = S.m.ch < 2 || S.m.special === 'one' || S.m.special === 'two'; $('ytBtn').hidden = n; $('ringBtn').hidden = S.m.ch < 3 || S.m.special === 'sum';
     $('goalBody').hidden = !S.goal; $('goalBtn').setAttribute('aria-expanded', S.goal); $('goalWord').textContent = S.goal ? 'ゴールを閉じる' : 'ゴールを見る';
     $('over').checked = S.over;
-    const z = S.zoom !== null; $('graph').hidden = z; $('timeRow').hidden = z; $('panelCv').classList.toggle('drag', z); if (z) $('ytBtn').hidden = true;
-    $('panel').hidden = !S.panel; $('panel').className = 'panel ' + (S.panel || ''); $('views').className = 'views ' + (z ? 'zoomed' : S.panel ? 'with-' + S.panel : '');
+    const z = S.zoom !== null; $('graph').hidden = z; $('timeRow').hidden = z; $('panelCv').classList.toggle('drag', z); if (z) $('ytBtn').hidden = true; const sm = !z && S.m.seam && S.panel === 'yt'; $('mag').hidden = !z && !sm; if (z || sm) magShow();
+    $('panel').hidden = !S.panel; $('panel').className = 'panel ' + (S.panel || ''); $('views').className = 'views ' + (z ? 'zoomed' : S.panel ? 'with-' + S.panel : '') + (sm && S.mag > 1 ? ' magged' : '');
   }
 
   /* ---------- 描画 ---------- */
@@ -437,8 +437,8 @@
     } else if (S.panel === 'yt') {
       const p = S.probe === null ? 0 : S.probe, cs = [], mod = (u) => ((u % L) + L) % L;
       if (S.zoom !== null) {
-        const k = S.zk * S.zk * (3 - 2 * S.zk), full = 10, span = full * Math.pow(m.zoom.span / full, k);
-        $('panelCap').textContent = `t = ${S.zoom.toFixed(1)}〜${(S.zoom + m.zoom.span).toFixed(1)} s（左右にドラッグできる）`;
+        const k = S.zk * S.zk * (3 - 2 * S.zk), full = 10, span = full * Math.pow(S.zspan / full, k);
+        $('panelCap').textContent = `t = ${S.zoom.toFixed(1)}〜${(S.zoom + S.zspan).toFixed(1)} s（左右にドラッグできる）`;
         zoomV = WM.graph.zoom($('panelCv'), { f: (u) => f(0, u), from: k < 1 ? S.zoom * k : S.zoom, span, tmax: full });
       } else if (m.kind === 'draw') {
         $('panelCap').textContent = '線の高さ y と時刻 t';
@@ -455,7 +455,10 @@
         else if (f && now.c.vars.has('x') && p > 0.04 && m.special !== 'sum') cs.push({ f: (u) => f(0, mod(u)), color: C.ref, width: 2 });
         if (g) cs.push({ f: (u) => g(mod(u)), color: C.mine });
         $('panelCap').textContent = now.c.vars.has('x') ? `x = ${p.toFixed(1)} m の動き（グラフをなぞると場所が変わる）` : `${+L.toFixed(2)} sのくり返しを2回ぶん。点線がつなぎ目`;
-        WM.graph.time($('panelCv'), { curves: cs, tmax: 2 * L, t, joint: L, ymax: m.special === 'sum' ? 4.4 : m.ch >= 4 ? 3.4 : 2.6 });
+        if (m.seam && S.magv > 1 && g) {
+          $('panelCap').textContent = 'つなぎ目の拡大。点線の左が終わり、右が次の始まり';
+          WM.graph.seam($('panelCv'), { f: g, L, mag: S.magv });
+        } else WM.graph.time($('panelCv'), { curves: cs, tmax: 2 * L, t, joint: L, ymax: m.special === 'sum' ? 4.4 : m.ch >= 4 ? 3.4 : 2.6 });
       }
     }
     const sc = $('sheetCv'); if (sc && $('sheet').open) WM.graph.wave(sc, { curves: [{ f: (x) => goalF(x, S.clock % 3), color: C.goal, width: 7 }, { f: (x) => (store.forms.M14 ? bindOnce(store.forms.M14) : goalF)(x, S.clock % 3), color: C.mine, width: 2.5 }], small: true, ymax: 2.7 });
@@ -472,6 +475,12 @@
     } else if (S.m) {
       const L = loopL(), k = S.slow ? 0.25 : 1;
       if (S.zoom !== null && S.zk < 1) S.zk = Math.min(1, S.zk + dt / 0.7);
+      else if (S.zoom !== null && S.zspan !== S.zto) {               // ＋−：いま見ている中央を動かさずに、倍率だけ変える
+        const mid = S.zoom + S.zspan / 2, n = calm ? S.zto : S.zto * Math.pow(S.zspan / S.zto, Math.exp(-dt * 10));
+        S.zspan = Math.abs(n / S.zto - 1) < 0.01 ? S.zto : n;
+        S.zoom = Math.max(0, Math.min(10 - S.zspan, mid - S.zspan / 2));
+      }
+      if (S.magv !== S.mag) { const n = calm ? S.mag : S.mag * Math.pow(S.magv / S.mag, Math.exp(-dt * 10)); S.magv = Math.abs(n / S.mag - 1) < 0.01 ? S.mag : n; }
       if (S.m.kind === 'draw' && S.trace !== null && S.trace < 10 && S.play) { S.trace = Math.min(10, S.trace + dt * 1.6); S.t = S.trace; if (S.trace >= 10) { S.play = false; renderTools(); } }
       else if (S.play) { S.t += dt * k; if (S.t >= L) S.t = S.t % L; }
       if (S.t > L) S.t = L;
@@ -479,6 +488,7 @@
       $('tOut').textContent = `t = ${S.t.toFixed(2)} s`;
       paint();
     }
+    markSpace();
     requestAnimationFrame(tick);
   }
 
@@ -533,10 +543,39 @@
   g.addEventListener('pointerdown', (e) => { try { g.setPointerCapture(e.pointerId); } catch (x) { /* 合成イベント */ } trace(e); }); g.addEventListener('pointermove', trace);
   g.addEventListener('dblclick', () => { S.probe = null; });
   /* 拡大した y-t図：下の図はドラッグで動かす。上の帯は、さわった所へ枠が動く */
+  const MAGS = [1, 2, 5, 10];                                          // 倍率。全体は10 s
+  const magOf = () => (S.zoom !== null ? Math.round(10 / S.zto) : S.mag);
+  const magShow = () => { const n = magOf(); $('magNow').textContent = `${n}倍`; $('magOut').disabled = n === MAGS[0]; $('magIn').disabled = n === MAGS[MAGS.length - 1]; };
+  const mag = (d) => { const n = MAGS[MAGS.indexOf(magOf()) + d]; if (!n) return; if (S.zoom !== null) S.zto = 10 / n; else S.mag = n; renderTools(); };
+  $('magIn').onclick = () => mag(1); $('magOut').onclick = () => mag(-1);
+
+  /* スペースキー：その場面で次に進むボタンを押す。対象のボタンには「space」と出る（PCだけ） */
+  const shown = (b) => b && !b.disabled && b.offsetParent !== null;
+  function nextBtn() {
+    if ($('menu').open) return null;
+    if ($('sheet').open) return $('sheet').querySelector('.btn');
+    if (!$('home').hidden) return $('go');
+    const k = $('keys').querySelector('.kcheck');
+    return shown(k) ? k : [...$('mission').querySelectorAll('.btn')].find(shown) || null;
+  }
+  let spaced = null, held = false, tabbed = false;
+  window.addEventListener('pointerdown', () => { tabbed = false; }, true);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Tab') tabbed = true; }, true);
+  const markSpace = () => { const b = nextBtn(); if (b === spaced) return; if (spaced) spaced.classList.remove('sp'); if (b) b.classList.add('sp'); spaced = b; };
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('menu').open) return;
+    const b = nextBtn(), at = e.target;
+    if (tabbed && at !== b && at.matches && at.matches('button, input, summary')) return;      // Tabで選んだボタンは、そのボタンを押す
+    e.preventDefault(); held = true;
+    if (e.repeat) return;                                               // 押しっぱなしで先へ進みすぎないように
+    if (b) b.click(); else if ($('home').hidden && !still() && !minis()[S.mini]) check();
+  }, true);
+  window.addEventListener('keyup', (e) => { if (e.key === ' ' && held) { held = false; e.preventDefault(); } }, true);
+
   const pc = $('panelCv'); let grab = null;
   const pan = (e) => {
     if (S.zoom === null || !zoomV || !grab) return;
-    const s = S.m.zoom.span, x = e.clientX - pc.getBoundingClientRect().left;
+    const s = S.zspan, x = e.clientX - pc.getBoundingClientRect().left;
     S.zoom = Math.max(0, Math.min(10 - s, grab.strip ? zoomV.toT(x) - s / 2 : grab.from - (e.clientX - grab.x) / zoomV.perSec));
   };
   pc.addEventListener('pointerdown', (e) => { if (S.zoom === null || !zoomV || S.zk < 1) return; grab = { x: e.clientX, from: S.zoom, strip: e.clientY - pc.getBoundingClientRect().top < zoomV.strip }; try { pc.setPointerCapture(e.pointerId); } catch (x) { /* 合成イベント */ } pan(e); });

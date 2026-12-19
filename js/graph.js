@@ -130,6 +130,37 @@
     return { perSec: pw / o.span, strip: STRIP, toT: (x) => (x - ZL) / pw * o.tmax };
   }
 
+  /* つなぎ目の拡大。縦も横も mag 倍にして、終わり（左）と始まり（右）の跳びを見せる。o: { f, L, mag }  f は 0〜L の1回ぶん */
+  function seam(cv, o) {
+    const { g, w, h } = fit(cv), L = o.L, top = STRIP + 6, bot = h - 16, pw = w - ZL - ZR, span = 2 * L / o.mag, from = L - span / 2;
+    const a = o.f(L), b = o.f(0); let amp = 1; for (let i = 0; i <= 60; i++) amp = Math.max(amp, Math.abs(o.f(L * i / 60)) || 0);
+    const half = Math.max(1.25 * amp / o.mag, Math.abs(a - b) * 0.75), yc = (a + b) / 2 * (1 - 1 / o.mag);      // 跳びが大きいときは、両端が入る倍率で止める
+    const two = (X, Y, t0, t1) => { path(g, o.f, Math.max(0, t0), L, X, Y, 200); path(g, (t) => o.f(t - L), L, Math.min(2 * L, t1), X, Y, 200); };
+    const A = (t) => ZL + pw * t / (2 * L), B = (y) => STRIP / 2 - y / amp * (STRIP / 2 - 4);
+    g.strokeStyle = C.mine; g.lineWidth = 1.5; two(A, B, 0, 2 * L);
+    g.fillStyle = 'rgba(22,40,58,.12)'; g.fillRect(A(0), 0, A(from) - A(0), STRIP); g.fillRect(A(from + span), 0, A(2 * L) - A(from + span), STRIP);
+    g.strokeStyle = C.ink; g.lineWidth = 2; g.strokeRect(A(from), 1, A(from + span) - A(from), STRIP - 2);
+
+    const X = (t) => ZL + pw * (t - from) / span, Y = (y) => (top + bot) / 2 - (y - yc) / half * (bot - top) / 2;
+    const nice = (min) => [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10].find((n) => n >= min) || 20, dp = (s) => (s < 0.1 ? 2 : s < 1 ? 1 : 0);
+    const st = nice(span * 38 / pw), sy = nice(2 * half * 30 / (bot - top));
+    g.save(); g.beginPath(); g.rect(ZL, top, pw, bot - top); g.clip(); g.strokeStyle = C.grid; g.lineWidth = 1; g.beginPath();
+    const ticks = []; for (let t = Math.floor((L - st * 0.3) / st) * st; t >= from; t -= st) ticks.push([t, t]);
+    for (let t = 0; t <= span / 2; t += st) ticks.push([L + t, t]);
+    ticks.forEach(([p]) => { g.moveTo(X(p), top); g.lineTo(X(p), bot); });
+    const ys = []; for (let y = Math.ceil((yc - half) / sy) * sy; y <= yc + half; y += sy) ys.push(y);
+    ys.forEach((y) => { g.moveTo(ZL, Y(y)); g.lineTo(w, Y(y)); }); g.stroke();
+    g.strokeStyle = C.axis; g.beginPath(); g.moveTo(ZL, Y(0)); g.lineTo(w, Y(0)); g.stroke();
+    g.strokeStyle = C.t; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(L), top); g.lineTo(X(L), bot); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = C.mine; g.lineWidth = 3; two(X, Y, from, from + span);
+    g.beginPath(); g.moveTo(X(L), Y(a)); g.lineTo(X(L), Y(b)); g.stroke();
+    [a, b].forEach((y) => { g.fillStyle = C.mine; g.beginPath(); g.arc(X(L), Y(y), 4, 0, 7); g.fill(); });
+    g.restore();
+    ticks.forEach(([p, t]) => { if (X(p) < w - 44 && X(p) > ZL - 2) label(g, (+t.toFixed(dp(st)) || 0).toFixed(t ? dp(st) : 0), X(p), h - 8, { b: !t, c: t ? C.axis : C.t }); });
+    label(g, 't〔s〕', w - 2, h - 8, { a: 'right', c: C.t, b: 1 });
+    ys.forEach((y) => { if (Y(y) > top + 5 && Y(y) < bot - 4) label(g, (Math.abs(y) < sy / 10 ? '0' : y.toFixed(dp(sy))).replace('-', '−'), ZL - 3, Y(y), { a: 'right', s: 10 }); });
+  }
+
   /* 輪の表示：画面の両端をつないで丸める */
   function ring(cv, f, color) {
     const { g, w, h } = fit(cv), cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2, r0 = R * 0.66, k = R * 0.13;
@@ -144,5 +175,5 @@
     g.fillStyle = color; [0, WM.W].forEach((x) => { const p = P(x, Math.max(-4, Math.min(4, f(x)))); g.beginPath(); g.arc(p[0], p[1], 4.5, 0, 7); g.fill(); });
   }
 
-  WM.graph = { wave, time, zoom, ring };
+  WM.graph = { wave, time, zoom, seam, ring };
 })(window);

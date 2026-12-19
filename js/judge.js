@@ -130,7 +130,7 @@
       if (!(L >= 0.5)) return out([chk('くり返す時間が0.5 s以上', false)], 'くり返す時間が短すぎる。');
       const s = seam((t) => f(0, t), L, 0.01);                       // 6.3 s では通さず、2π まで絞らせる
       const list = [chk('終わりと始まりで、高さが同じ', s.value), chk('終わりと始まりで、動く向きと速さが同じ', s.slope)];
-      let msg = `${Math.abs(s.jump) < 0.1 && s.slope ? 'あと少し。まだ' : 'つなぎ目で'}${num(Math.abs(s.jump))} m跳ぶ。`;
+      let msg = `${Math.abs(s.jump) < 0.1 && s.slope ? 'あと少し。まだ' : 'つなぎ目で'}${num(Math.abs(s.jump))} m跳ぶ。${Math.abs(s.jump) < 0.1 && s.slope ? '＋で拡大して、つなぎ目を見よう。' : ''}`;
       if (s.value && !s.slope) msg = 'つながったけれど、跳ね返った。終わりの瞬間、線はどちらへ動いていた？';
       else if (near(L, 6) && Math.abs(L - 6) < 0.01) msg = `6秒ではまだ${num(Math.abs(s.jump))} m跳ぶ。1往復は、6秒より少しだけ長い。`;
       return out(list, msg);

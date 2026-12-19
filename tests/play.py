@@ -33,24 +33,26 @@ def run(b, helped, size, keys):
         if OUT: pg.screenshot(path=f'{OUT}/{name}-{size["width"]}-{n}.png')
         w = pg.evaluate('document.documentElement.scrollWidth - innerWidth')
         if w > 0: over.append((n, w))
-    snap('home'); pg.click('#go')
+    snap('home'); space = size['width'] > 900 and not helped      # PCの助けなしは、進む操作をすべてスペースキーで行う
+    go = lambda sel: (pg.wait_for_timeout(60), pg.keyboard.press('Space')) if space else pg.click(sel)
+    go('#go')
     def press(seq):
         if not pg.is_visible('#keys'): pg.locator('.field .math').last.click() if pg.evaluate('WM.debug.S.m.id') == 'E3' else pg.locator('.field .math').first.click()
         for k in seq: pg.click(f'#keys [data-a="{k}"]')
     def minis():
         for _ in range(10):
             if pg.evaluate("document.getElementById('sheet').open"): return
-            if pg.locator('.mission .btn.small', has_text='次の式へ').count(): pg.click('text=次の式へ')
-            if pg.locator('.mission .btn.small', has_text='まとめへ').count(): pg.click('text=まとめへ'); return
+            if pg.locator('.mission .btn.small', has_text='次の式へ').count(): go('text=次の式へ')
+            if pg.locator('.mission .btn.small', has_text='まとめへ').count(): go('text=まとめへ'); return
             if not pg.locator('.mini .opt').count(): return
             pg.locator('.mini .opt').nth(pg.evaluate('WM.debug.S.qs[WM.debug.S.mini].c')).click(); pg.wait_for_timeout(650)
     done = []
     for _ in range(25):
         mid = pg.evaluate('WM.debug.S.m.id'); pg.wait_for_timeout(120); snap(mid)
         if mid == 'M2':
-            pg.click('text=かけた。答え合わせをする'); pg.wait_for_timeout(1200); snap('M2b'); 
+            go('text=かけた。答え合わせをする'); pg.wait_for_timeout(1200); snap('M2b'); 
             for i in range(3): pg.locator('.selfs input').nth(i).check()
-            pg.click('text=拡大して読む'); pg.wait_for_timeout(1000); snap('M2c')
+            go('text=拡大して読む'); pg.wait_for_timeout(1000); snap('M2c')
             press(['3', '.', '1', '!check']); pg.wait_for_timeout(80); b1 = pg.locator('#panelCv').bounding_box()
             y = b1['y'] + b1['height'] * .6; x = b1['x'] + b1['width']
             for _ in range(2): pg.mouse.move(x - 20, y); pg.mouse.down(); pg.mouse.move(x - 20 - b1['width'] * .75, y, steps=6); pg.mouse.up()
@@ -65,13 +67,13 @@ def run(b, helped, size, keys):
                 minis(); snap(mid + '-help')
             for i, seq in enumerate(keys[mid]):
                 if helped: aids()
-                press(seq); pg.click('#keys [data-a="!check"]'); pg.wait_for_timeout(80); snap(f'{mid}-{i}')
+                press(seq); go('#keys [data-a="!check"]'); pg.wait_for_timeout(80); snap(f'{mid}-{i}')
                 if pg.evaluate('!!WM.debug.S.wait'): minis()
             minis()
         if not pg.evaluate("document.getElementById('sheet').open"):
             snap('FAIL'); print('止まった:', name, mid, pg.inner_text('#feed') if pg.is_visible('#feed') else '', pg.get_attribute('.field .math', 'aria-label')); break
         pg.wait_for_timeout(150); snap(mid + '-clear'); done.append(mid)
-        nx = pg.locator('#sheet .btn').first; t = nx.inner_text(); nx.click()
+        nx = pg.locator('#sheet .btn').first; t = nx.inner_text(); go('#sheet .btn >> nth=0')
         if '最初の画面' in t: break
     solo = pg.evaluate('Object.keys(WM.debug.store.solo).length')
     print(name, size['width'], 'クリア', len(done), '問（助けなし', solo, '問）', '横はみ出し', over or 'なし', 'エラー', errs or 'なし'); pg.close()
