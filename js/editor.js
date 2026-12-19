@@ -57,9 +57,11 @@
       host.addEventListener('pointerdown', (e) => { if (this.opt.onfocus) this.opt.onfocus(this); this.tap(e); });
       this.render();
     }
-    set(row, atBox) {
+    /* at：'eq' なら「=」のすぐ右、ほかは空の枠か右端にカーソルを置く */
+    set(row, at) {
       this.row = clone(row);
-      const b = atBox === false ? null : this.firstBox(this.row);
+      if (at === 'eq') { this.cur = { row: this.row, i: this.row.indexOf('=') + 1 }; return this.render(); }
+      const b = at === false ? null : this.firstBox(this.row);
       this.cur = b ? { row: b.c, i: b.c.length } : { row: this.row, i: this.row.length };
       this.render();
     }

@@ -27,28 +27,29 @@
   }
 
   /* ---------- 保存 ---------- */
-  const KEY = 'wave_mission_v1';
-  const fresh = () => ({ cur: null, cleared: {}, stars: {}, forms: {} });
-  const store = { normal: fresh(), hard: fresh(), zukan: [] };
-  try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { ['normal', 'hard'].forEach((m) => Object.assign(store[m], d[m])); store.zukan = d.zukan || []; } } catch (e) { /* 保存できない環境でも動かす */ }
+  const KEY = 'wave_mission_v2';
+  const fresh = () => ({ cur: null, cleared: {}, solo: {}, stars: {}, forms: {}, tries: {}, strict: false });
+  const store = fresh();
+  try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 保存できない環境でも動かす */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 同上 */ } };
   const unlock = /[?&]unlock\b/.test(location.search);                // 授業準備用：全ミッションを開く
 
   /* ---------- 状態 ---------- */
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const S = { mode: 'normal', m: null, stage: 0, t: 0, play: false, slow: false, probe: null, beads: false, goal: false, over: false, panel: null, fails: 0, hint: 0, mini: 0, tries: 0, trace: null, checks: {}, lit: null, vars: {}, clock: 0, passed: false };
+  const S = { m: null, stage: 0, t: 0, play: false, slow: false, probe: null, beads: false, goal: false, over: false, panel: null, fails: 0, hint: 0, split: false, ex: false, used: false, qs: [], mini: 0, trace: null, checks: {}, lit: null, vars: {}, clock: 0, passed: false, dir: 0 };
+  const WAIT = 10;                                                    // 「助けを隠す」のとき、助けが出るまでにためす回数
   let fields = [], active = null, pad = null, seen = {};
-  const P = () => store[S.mode];
-  const list = () => WM.missionList(S.mode);
+  const list = () => WM.MISSIONS;
   const main = () => list().filter((m) => m.ch < 5);
-  const side = () => WM.side(S.m, S.mode);
-  const stg = () => side().stages[S.stage];
-  const minis = () => (S.m.mini || []).filter((q) => !q.only || q.only === S.mode[0]);
+  const stages = () => (S.fine ? S.m.fine : S.m.stages);
+  const stg = () => stages()[S.stage];
+  const minis = () => S.qs;                                           // いま順に聞いている小問
+  const ask = (qs) => { S.qs = qs; S.mini = 0; };
   const open = (m) => {
-    if (unlock || P().cleared[m.id]) return true;
-    if (m.ch === 5) return !!P().cleared.M15;
+    if (unlock || store.cleared[m.id]) return true;
+    if (m.ch === 5) return !!store.cleared.M15;
     const a = main(), i = a.indexOf(m);
-    return i === 0 || a.slice(0, i).every((q) => P().cleared[q.id]);
+    return i === 0 || a.slice(0, i).every((q) => store.cleared[q.id]);
   };
 
   /* ---------- 式 ---------- */
@@ -92,12 +93,13 @@
       f.set(row); fields.push(f); return f;
     };
     let tpl = st.tpl;
-    if (tpl && tpl.startsWith('prev:')) { const [, id, alt] = tpl.split(':'); tpl = null; add('', P().forms[id] || toRow(alt)); }
+    if (tpl && tpl.startsWith('prev:')) { const [, id, alt] = tpl.split(':'); tpl = null; add('', store.forms[id] || toRow(alt)); }
     const val = el('output', 'val'); val.id = 'val';
     if (tpl !== null) add(S.m.special === 'sum' ? 'y₁' : '', tpl === 'keep' ? S.keep : toRow(tpl), { after: val });
+    if (st.caret) fields[0].set(fields[0].row, st.caret);
     if (st.tpl2) add('y₂', toRow(st.tpl2));
     if (S.m.loopField) add('くり返す時間　0 〜', toRow('10'), { cls: 'small', after: el('span', 'unit', 's') });
-    if (!quiet && side().stages[S.stage].tpl) {
+    if (!quiet && stg().tpl) {
       const b = el('button', 'chip reset', '戻す'); b.type = 'button'; b.title = '最初の式に戻す'; b.setAttribute('aria-label', '最初の式に戻す');
       b.onclick = () => { buildFields(); hideFeed(); }; host.lastChild.appendChild(b);
     }
@@ -150,66 +152,67 @@
       if (!(b.c.kind === 'value' && b.fn)) return feed('tip', [el('p', '', 'くり返す時間に、数を入れよう。')]);
       ctx.L = b.fn(0, 0); ctx.changedL = Math.abs(ctx.L - 10) > 0.01 && WM.judge.same(now.fn, form(WM.M1_FORM), 1, 6);
     }
-    if (S.m.zukan && now.c.kind === 'graph') {
-      const n = WM.judge.oddName(now.fn), tx = toText(fields[0].row);
-      if (n && !store.zukan.some((z) => z.tx === tx)) { store.zukan.push({ n, tx, row: WM.expr.clone(fields[0].row), v: env() }); save(); S.odd = n; } else S.odd = null;
+    if (S.m.tries && now.c.kind === 'graph') {
+      const k = WM.judge.xCell(fields[0].row, now.fn);
+      if (k) { store.tries[k] = WM.expr.clone(fields[0].row); save(); }
+      Object.assign(ctx, { cell: k, want: S.stage ? -S.dir : 0 });
     }
     if (now.c.kind === 'value' && st.judge !== WM.judge.J.M1a && st.judge !== WM.judge.J.M1b) return feed('tip', [el('p', '', '先頭に「y =」を付けて、グラフにしよう。')]);
     return settle(st.judge(now.fn, now.c, ctx));
   }
   function settle(r) {
-    const p = P(), id = S.m.id;
+    const p = store, id = S.m.id;
     if (!r.ok) {
       S.fails++;
       const a = [checksEl(r.checks)];
-      if (S.mode === 'normal' && r.msg) a.push(el('p', '', esc(r.msg)));
-      if (S.odd) { a.push(el('p', 'odd', `「${S.odd}」を、へんな波図鑑に記録した。`)); S.odd = null; }
-      feed('no', a); renderHints(); return;
+      if (r.msg) a.push(el('p', '', esc(r.msg)));
+      if (S.m.nudge && S.fails >= 3 && !S.split && !S.fine && helpOn()) { const b = el('button', 'btn small', '問いを分けてみる'); b.onclick = () => { split(); showHelp(); }; a.push(b); }
+      feed('no', a); renderMission(); return;
     }
     if (S.m.star && r.variant) { const s = (p.stars[id] = p.stars[id] || []); if (!s.includes(r.variant)) s.push(r.variant); }
     if (!S.m.final || !p.forms[id] || r.variant !== 'v') p.forms[id] = WM.expr.unbox(fields[0].row);
     save();
-    if (S.stage < side().stages.length - 1 && !r.goal) {
+    if (S.stage < stages().length - 1) {
       // 先の段階まで満たしていれば、まとめて進む
-      const next = side().stages[S.stage + 1], keep = WM.expr.clone(fields[0].row);
-      if (['M10', 'M15'].includes(S.m.id) && next.judge(now.fn, now.c, {}).ok) { S.stage++; return settle(next.judge(now.fn, now.c, {})); }
-      S.stage++; S.fails = 0; S.hint = 0;
+      const next = stages()[S.stage + 1], keep = WM.expr.clone(fields[0].row);
+      if (S.fine && next.judge(now.fn, now.c, {}).ok) { S.stage++; return settle(next.judge(now.fn, now.c, {})); }
+      S.stage++; S.fails = 0; S.hint = 0; S.dir = r.dir || 0;
       S.keep = keep; renderMission();
       if (next.tpl !== 'keep') buildFields();
-      feed('ok', [el('p', '', `✓ ${next.pass ? esc(next.pass) : '合格。'}次へ進もう。`)]);
+      feed('ok', [el('p', '', `✓ ${next.pass ? esc(next.pass) : '合格。'}${r.goal ? 'しかも、ゴールの波と重なった。' : '次へ進もう。'}`)]);
       return;
     }
+    if (!S.passed) ask((S.m.need || []).concat(S.ex && S.m.why ? [S.m.why] : []));
     S.passed = true;
-    if (minis().some((q, i) => q.need && i >= S.mini)) {
+    if (S.mini < minis().length) {
       hideFeed(); $('keys').hidden = true; renderMission(); $('mission').scrollTop = 0; return;
     }
     hideFeed(); done(r);
   }
 
   function done(r) {
-    const p = P(), first = !p.cleared[S.m.id];
-    p.cleared[S.m.id] = true;
-    if (r && r.goal) { p.cleared.M12 = true; p.forms.M12 = p.forms.M10; }
+    const p = store, first = !p.cleared[S.m.id];
+    p.cleared[S.m.id] = true; if (first && !S.used) p.solo[S.m.id] = true;
     save(); renderBar(); renderMission();
     const s = $('sheet'); s.replaceChildren();
-    const h = el('h2', '', S.m.goal || (r && r.goal) ? 'ゴール達成' : first ? 'クリア' : '正解'); s.appendChild(h);
+    const h = el('h2', '', S.m.goal ? 'ゴール達成' : first ? 'クリア' : '正解'); s.appendChild(h);
     if (p.forms[S.m.id] && !S.m.kind) { const b = el('div', 'made'); b.appendChild(WM.mathEl(p.forms[S.m.id])); s.appendChild(b); }
-    if (S.m.goal || (r && r.goal)) { const cv = el('canvas', 'sheet-cv'); cv.id = 'sheetCv'; s.appendChild(cv); }
+    if (S.m.goal) { const cv = el('canvas', 'sheet-cv'); cv.id = 'sheetCv'; s.appendChild(cv); }
     if (S.m.pair) {
       const t = el('div', 'pair');
-      [['x が入っていない', WM.M1_FORM, 'どの x でも、y は同じ値。だから水平な線。'], ['x が入っている', p.forms.M10, '場所によって、y の値が違う。だから波の形。']].forEach(([a, f, b]) => {
+      [['x が入っていない', WM.M1_FORM, 'どの x でも、y は同じ値。だから水平な線。'], ['x が入っている', p.forms.M8 || toRow('y=2sin({2πt|3}-x)'), '場所によって、y の値が違う。だから波の形。']].forEach(([a, f, b]) => {
         const c = el('div', '', `<b>${a}</b>`); c.appendChild(WM.mathEl(f)); c.appendChild(el('p', '', b)); t.appendChild(c);
       });
       s.appendChild(t);
     }
     S.m.clear.forEach((c) => { const q = el('p'); q.appendChild(rich(c)); s.appendChild(q); });
-    if (r && r.goal) { WM.MISSIONS.find((m) => m.id === 'M12').clear.slice(1, 2).forEach((c) => { const q = el('p'); q.appendChild(rich(c)); s.appendChild(q); }); }
+    if (S.m.tries) { s.appendChild(el('h3', '', 'x の入れ方と、起きたこと')); s.appendChild(triesEl()); }
     if (S.m.final) {
       s.appendChild(el('h3', '', 'どれも同じ波を表す'));
       const u = el('div', 'forms'); ['y=Asin({2πt|T}-{2πx|λ})', 'y=Asin(2π({t|T}-{x|λ}))', 'y=Asin({2π(t-{x|v})|T})'].forEach((f) => u.appendChild(WM.mathEl(f))); s.appendChild(u);
       s.appendChild(el('p', 'note', '最後の形では v = λ/T。'));
       s.appendChild(el('h3', '', '式が育った道のり'));
-      const o = el('ol', 'grow'); main().forEach((m) => { if (p.forms[m.id] && !m.kind && m.id !== 'M9') { const li = el('li'); li.appendChild(WM.mathEl(p.forms[m.id])); o.appendChild(li); } }); s.appendChild(o);
+      const o = el('ol', 'grow'); main().forEach((m) => { if (p.forms[m.id] && !m.kind && m.id !== 'M12') { const li = el('li'); li.appendChild(WM.mathEl(p.forms[m.id])); o.appendChild(li); } }); s.appendChild(o);
     }
     if (S.m.star) {
       const n = (p.stars[S.m.id] || []).length, all = S.m.star.need.every((k) => (p.stars[S.m.id] || []).includes(k));
@@ -222,46 +225,46 @@
   }
   function nextOf() {
     const a = list(), i = a.indexOf(S.m);
-    for (let j = i + 1; j < a.length; j++) if (!P().cleared[a[j].id]) return a[j];
-    return a.find((m) => m.ch < 5 && !P().cleared[m.id]) || (i < a.length - 1 ? a[i + 1] : null);
+    for (let j = i + 1; j < a.length; j++) if (!store.cleared[a[j].id]) return a[j];
+    return a.find((m) => m.ch < 5 && !store.cleared[m.id]) || (i < a.length - 1 ? a[i + 1] : null);
   }
 
   /* ---------- ミッションの表示 ---------- */
   function start(m) {
-    Object.assign(S, { m, stage: 0, t: 0, fails: 0, hint: 0, mini: 0, tries: 0, trace: null, checks: {}, lit: null, passed: false, odd: null, slow: false, probe: null, hold: false, keep: null });
+    Object.assign(S, { m, stage: 0, t: 0, fails: 0, hint: 0, split: false, ex: false, fine: false, used: !!store.cleared[m.id] && !store.solo[m.id], dir: 0, trace: null, checks: {}, lit: null, passed: false, slow: false, probe: null, hold: false, keep: null });
+    ask(m.quiz || []);
     S.vars = { A: 2, T: 3, 'λ': 4 };
     S.play = !(m.pause || calm);
-    S.beads = m.beads || (m.beadsDefault && m.beadsDefault === S.mode[0]) || false;
+    S.beads = m.beads || false;
     S.goal = false; S.panel = m.panel || null;
-    P().cur = m.id; save();
+    store.cur = m.id; save();
     hideFeed(); buildFields(); renderBar(); renderMission(); renderTools();
     pad.letters(!!m.letters); foldKeys(); $('mission').scrollTop = 0;
   }
-  /* 先に答える小問があるあいだは、キーをしまっておく。式をタップすれば出る */
-  function foldKeys() { if (S.m.kind !== 'draw' && S.m.kind !== 'quiz') $('keys').hidden = !!minis()[S.mini] && !minis()[S.mini].need; }
+  /* 答える小問があるあいだは、キーをしまっておく。式をタップすれば出る */
+  function foldKeys() { if (S.m.kind !== 'draw' && S.m.kind !== 'quiz') $('keys').hidden = !!minis()[S.mini]; }
   function renderBar() {
     const a = main(), i = a.indexOf(S.m);
-    $('barMode').textContent = S.mode === 'normal' ? 'ノーマル' : 'ハード';
     $('barName').textContent = S.m.title;
     const tr = $('track'); tr.replaceChildren();
-    a.forEach((m, j) => tr.appendChild(el('i', (P().cleared[m.id] ? 'done' : '') + (j === i ? ' here' : '') + (j && m.ch !== a[j - 1].ch ? ' gap' : ''))));
-    tr.setAttribute('aria-label', `${a.length}問中 ${a.filter((m) => P().cleared[m.id]).length}問クリア`);
+    a.forEach((m, j) => tr.appendChild(el('i', (store.cleared[m.id] ? 'done' : '') + (j === i ? ' here' : '') + (j && m.ch !== a[j - 1].ch ? ' gap' : ''))));
+    tr.setAttribute('aria-label', `${a.length}問中 ${a.filter((m) => store.cleared[m.id]).length}問クリア`);
   }
   function renderMission() {
     const h = $('mission'), st = stg(), a = main(), i = a.indexOf(S.m); h.replaceChildren();
-    const n = side().stages.length;
+    const n = stages().length;
     h.appendChild(el('p', 'where', `${i >= 0 ? `ミッション${i + 1}／${a.length}　` : ''}${WM.CHAPTERS[S.m.ch]}${n > 1 ? `　（${S.stage + 1}／${n}）` : ''}`));
-    const q = minis()[S.mini], gate = q && (q.need ? S.m.kind === 'quiz' || S.passed : true);
-    const ask = el('h2', 'ask'); ask.appendChild(rich(st.ask));
-    h.appendChild(ask);
+    const q = minis()[S.mini], text = el('h2', 'ask'); text.appendChild(rich(typeof st.ask === 'function' ? st.ask(S) : st.ask));
+    h.appendChild(text);
+    if (st.note) { const p = el('p', 'note'); p.appendChild(rich(st.note)); h.appendChild(p); }
     if (S.m.kind === 'draw') renderDraw(h);
     else if (S.hold) {
       const b = el('button', 'btn small', q ? '次の式へ' : 'まとめへ');
       b.onclick = () => { S.hold = false; if (q) { view(); renderMission(); } else { S.hold = true; done(null); } };
       h.append(el('p', 'nudge', '3つとも正解。グラフで、周期、波長、速さを確かめよう。'), b);
-    } else if (gate) { if (S.passed && S.m.kind !== 'quiz') h.appendChild(el('p', 'nudge pass', '✓ 式は合格。次の問いにも答えよう。')); h.appendChild(miniEl(q)); }
-    renderHints();
-    if (P().cleared[S.m.id]) {
+    } else if (q) { if (S.passed && S.m.kind !== 'quiz') h.appendChild(el('p', 'nudge pass', '✓ 式は合格。次の問いにも答えよう。')); h.appendChild(miniEl(q)); }
+    renderHelp(h);
+    if (store.cleared[S.m.id]) {
       const r = el('div', 'again'), b = el('button', 'btn small', '次へ'), nx = nextOf();
       b.onclick = () => (nx ? start(nx) : goHome()); const c = el('button', 'link', '説明をもう一度見る'); c.onclick = () => done(null);
       r.append(b, c); h.appendChild(r);
@@ -273,7 +276,7 @@
     q.a.forEach((s, k) => {
       const o = el('button', 'opt', esc(s)); o.type = 'button';
       o.onclick = () => {
-        if (k !== q.c) { o.classList.add('miss'); o.disabled = true; msg.hidden = false; msg.replaceChildren(rich(q.no)); if (q.view === 'goal') { S.lit = [4, 5]; S.slow = true; S.play = true; renderTools(); } return; }
+        if (k !== q.c) { o.classList.add('miss'); o.disabled = true; msg.hidden = false; msg.replaceChildren(rich(q.no)); return; }
         [...r.children].forEach((z) => { z.disabled = true; }); o.classList.add('hit'); msg.hidden = true;
         setTimeout(() => {
           S.mini++; S.lit = null; S.slow = false;
@@ -287,14 +290,14 @@
   }
   function view() {                                                    // 小問ごとの見せ方
     const q = minis()[S.mini]; if (!q) return;
-    if (q.view) { S.beads = true; if (q.view === 'goal') S.goal = true; }
+    if (q.form) { fields[0].set(toRow(q.form), false); fields[0].activate(false); read(); S.t = 0; S.play = !!q.play && !calm; }
     if (S.m.read) { fields[0].set(toRow(S.m.read[q.r].f)); fields[0].activate(false); read(); }
   }
   function finishMini() {
     const left = minis().length - S.mini;
     if (S.m.kind === 'quiz' && !left) { renderMission(); return done(null); }
     if (S.m.kind === 'draw') { renderMission(); return drawDone(); }
-    if (S.passed && !minis().some((q, i) => q.need && i >= S.mini)) { hideFeed(); return done({ ok: true }); }
+    if (S.passed && !left) { hideFeed(); return done({ ok: true }); }
     renderMission(); foldKeys(); $('mission').scrollTop = 0;
   }
   function renderDraw(h) {
@@ -311,17 +314,47 @@
   }
   function drawDone() { if (S.m.selfcheck.every((_, k) => S.checks[k]) && S.mini >= minis().length && !$('sheet').open) done(null); }
 
-  function renderHints() {
-    const h = $('mission'); const old = h.querySelector('.hints'); if (old) old.remove();
-    const hs = stg().hints; if (!hs || !hs.length) return;
-    const b = el('div', 'hints');
-    hs.slice(0, S.hint).forEach((s) => { const p = el('p'); p.appendChild(rich(s)); b.appendChild(p); });
-    if (S.hint < hs.length) {
-      const wait = S.mode === 'hard' ? 5 - S.fails : 0;
-      const k = el('button', 'link', wait > 0 ? `ヒント（あと${wait}回ためすと開く）` : hs.length > 1 ? `ヒントを見る（${S.hint + 1}／${hs.length}）` : 'ヒントを見る');
-      k.disabled = wait > 0; k.onclick = () => { S.hint++; renderHints(); }; b.appendChild(k);
+  /* ---------- 助け ---------- */
+  const helpOn = () => !store.strict || S.fails >= WAIT;
+  const help = () => { S.used = true; };
+  function split() {
+    help(); hideFeed();
+    if (S.m.fine) { S.fine = true; S.stage = 0; S.fails = 0; S.hint = 0; buildFields(); } else { S.split = true; ask(S.m.split || []); foldKeys(); }
+    renderMission();
+  }
+  function renderHelp(h) {
+    if (S.passed) return;
+    const st = stg(), hs = st.hints || [], row = el('div', 'help');
+    const chip = (label, fn, cls) => { const b = el('button', 'chip ' + (cls || ''), label); b.type = 'button'; b.onclick = () => { fn(); showHelp(); }; row.appendChild(b); };
+    if (S.split && S.m.splitText) { h.appendChild(el('p', 'nudge', esc(S.m.splitText))); h.appendChild(triesEl()); }
+    if (S.ex) {
+      const c = el('div', 'ex', `<b>${esc(S.m.ex.t)}</b>`); c.appendChild(WM.mathEl(S.m.ex.f)); const p = el('p'); p.appendChild(rich(S.m.ex.w)); c.appendChild(p); h.appendChild(c);
     }
-    const ag = h.querySelector('.again'); h.insertBefore(b, ag);
+    if (S.hint) { const b = el('div', 'hints'); hs.slice(0, S.hint).forEach((s) => { const p = el('p'); p.appendChild(rich(s)); b.appendChild(p); }); h.appendChild(b); }
+    if (!helpOn() && hs.length) { h.appendChild(el('p', 'note', `助けは、あと${WAIT - S.fails}回ためすと出る。`)); return; }
+    if ((S.m.split || S.m.splitText || S.m.fine) && !S.split && !S.fine) chip('問いを分ける', split, 'main');
+    if (S.m.ex && !S.ex) chip('例を見る', () => { help(); S.ex = true; renderMission(); });
+    if (S.hint < hs.length) chip(hs.length > 1 ? `ヒント（${S.hint + 1}／${hs.length}）` : 'ヒント', () => { if (S.m.kind !== 'draw') help(); S.hint++; renderMission(); });
+    if (row.children.length) h.appendChild(row);
+  }
+  /* 開いた助けが画面の外に出ないようにする */
+  function showHelp() { const h = $('mission'), e = h.querySelector('.hints p:last-child') || h.querySelector('.ex, .mini, .tries'); if (e) e.scrollIntoView({ block: 'nearest' }); }
+
+  /* x の入れ方 2×2 の表。ためした式だけが埋まる */
+  function triesEl() {
+    const T = WM.TRIES, t = el('table', 'tries'), cv = [];
+    t.innerHTML = `<tr><td></td><th>${T.oa.col}</th><th>${T.om.col}</th></tr>`;
+    [['oa', 'om'], ['ia', 'im']].forEach((r) => {
+      const tr = el('tr', '', `<th>${T[r[0]].row}</th>`);
+      r.forEach((k) => {
+        const row = store.tries[k], d = el('td', row ? (k === 'ia' ? 'go' : '') : 'none');
+        if (row) { const c = el('canvas'); d.append(c, el('p', '', esc(T[k].name)), WM.mathEl(row)); cv.push([c, row]); } else d.textContent = 'まだ';
+        tr.appendChild(d);
+      });
+      t.appendChild(tr);
+    });
+    setTimeout(() => cv.forEach(([c, row]) => { if (c.isConnected) { const q = compile(row); WM.graph.wave(c, { curves: [{ f: (x) => q.fn({ x, t: 2 }), color: C.mine, width: 2 }], small: true }); } }), 60);
+    return t;
   }
 
   const ICON = { play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l10.5-6.5z"/></svg>', stop: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg>' };
@@ -330,9 +363,9 @@
     const press = (id, on) => $(id).setAttribute('aria-pressed', on);
     press('slow', S.slow); press('beads', S.beads); press('ytBtn', S.panel === 'yt'); press('ringBtn', S.panel === 'ring');
     const n = S.m.id === 'M1' || S.m.id === 'M2';
-    $('beads').hidden = S.m.ch < 2 || S.m.special === 'one'; $('ytBtn').hidden = n; $('ringBtn').hidden = S.m.ch < 3 || S.m.special === 'sum';
+    $('beads').hidden = S.m.ch < 2 || S.m.special === 'one' || S.m.special === 'two'; $('ytBtn').hidden = n; $('ringBtn').hidden = S.m.ch < 3 || S.m.special === 'sum';
     $('goalBody').hidden = !S.goal; $('goalBtn').setAttribute('aria-expanded', S.goal); $('goalWord').textContent = S.goal ? 'ゴールを閉じる' : 'ゴールを見る';
-    $('overRow').hidden = S.mode !== 'normal'; $('over').checked = S.over;
+    $('over').checked = S.over;
     $('panel').hidden = !S.panel; $('panel').className = 'panel ' + (S.panel || ''); $('views').className = 'views ' + (S.panel ? 'with-' + S.panel : '');
   }
 
@@ -345,12 +378,14 @@
     if (m.special === 'one') {
       const o = f || m5F;
       curves.push({ f: (x) => (x === 1 ? o(1, t) : m5F(x, t)), color: C.mine, thread: false, beadColor: (x) => (x === 1 ? C.mine : x === 0 ? C.ink : C.ref) });
+    } else if (m.special === 'two') {
+      curves.push({ f: (x) => f(x, t), color: C.ref, width: 2, beadColor: (x) => (x === 1 ? C.mine : x === 0 ? C.ink : C.ref) });
     } else if (m.special === 'sum') {
       const a = f, b = now2 && now2.fn && now2.c.kind === 'graph' ? now2.fn : null;
       if (a) curves.push({ f: (x) => a(x, t), color: C.ref, width: 2 }); if (b) curves.push({ f: (x) => b(x, t), color: C.ref, width: 2, dash: [6, 4] });
       if (a && b) { curves.push({ f: (x) => a(x, t) + b(x, t), color: C.mine, width: 4 }); probeF = (x) => a(x, t) + b(x, t); }
     } else {
-      if (S.over && S.mode === 'normal') curves.push({ f: (x) => goalF(x, t), color: C.goal, width: 3, dash: [7, 5], beads: false });
+      if (S.over) curves.push({ f: (x) => goalF(x, t), color: C.goal, width: 3, dash: [7, 5], beads: false });
       if (f) { curves.push({ f: (x) => f(x, t), color: C.mine, width: 3.5 }); probeF = (x) => f(x, t); }
       else if (now.c.kind === 'value') note = 'グラフはまだない。値だけが変わる。';
       else if (m.ref) { const r = form(m.ref); curves.push({ f: (x) => r(x, t), color: C.ref, width: 2.5 }); }
@@ -372,9 +407,10 @@
       if (m.kind === 'draw') {
         $('panelCap').textContent = '線の高さ y と時刻 t';
         WM.graph.time($('panelCv'), { curves: f ? [{ f: (u) => f(0, u), color: C.mine, smooth: true }] : [], tmax: 10, upto: Math.max(0.01, S.trace || 0) });
-      } else if (m.special === 'one') {
-        cs.push({ f: (u) => m5F(0, u), color: C.ink, smooth: true, width: 2 }); let gap = null;
-        if (f) { cs.push({ f: (u) => f(1, u), color: C.mine, smooth: true }); const r = WM.judge.readAt(f, 1, 3); if (r.clean) gap = [0.75, 0.75 + r.delay, 2.35, Math.abs(r.delay) < 0.005 ? 'ずれ 0 s' : `${Math.abs(r.delay).toFixed(2)} s${r.delay > 0 ? '遅れ' : '早い'}`]; }
+      } else if (m.special === 'one' || m.special === 'two') {
+        const o = m.special === 'two' ? f : m5F, tell = m.special === 'one' || S.mini > 1 || S.qs.length === S.mini;   // 読み取る問いの前は、ずれの大きさを見せない
+        cs.push({ f: (u) => o(0, u), color: C.ink, smooth: true, width: 2 }); let gap = null;
+        if (f) { cs.push({ f: (u) => f(1, u), color: C.mine, smooth: true }); const r = WM.judge.readAt(f, 1, 3); if (r.clean && tell) gap = [0.75, 0.75 + r.delay, 2.35, Math.abs(r.delay) < 0.005 ? 'ずれ 0 s' : `${Math.abs(r.delay).toFixed(2)} s${r.delay > 0 ? '遅れ' : '早い'}`]; }
         $('panelCap').textContent = '原点の玉（黒）と、x = 1 m の玉（青）の動き';
         WM.graph.time($('panelCv'), { curves: cs, tmax: 6, t, gap, ymax: 2.8 });
       } else {
@@ -386,7 +422,7 @@
         WM.graph.time($('panelCv'), { curves: cs, tmax: 2 * L, t, joint: L, ymax: m.special === 'sum' ? 4.4 : m.ch >= 4 ? 3.4 : 2.6 });
       }
     }
-    const sc = $('sheetCv'); if (sc && $('sheet').open) WM.graph.wave(sc, { curves: [{ f: (x) => goalF(x, S.clock % 3), color: C.goal, width: 7 }, { f: (x) => (P().forms.M12 ? bindOnce(P().forms.M12) : goalF)(x, S.clock % 3), color: C.mine, width: 2.5 }], small: true, ymax: 2.7 });
+    const sc = $('sheetCv'); if (sc && $('sheet').open) WM.graph.wave(sc, { curves: [{ f: (x) => goalF(x, S.clock % 3), color: C.goal, width: 7 }, { f: (x) => (store.forms.M13 ? bindOnce(store.forms.M13) : goalF)(x, S.clock % 3), color: C.mine, width: 2.5 }], small: true, ymax: 2.7 });
   }
   let onceK = null, onceF = null;
   function bindOnce(row) { if (onceK !== row) { onceK = row; const c = compile(row); onceF = c.fn ? (x, t) => c.fn({ x, t }) : goalF; } return onceF; }
@@ -415,48 +451,37 @@
     let ch = 0, ul = null;
     list().forEach((m) => {
       if (m.ch !== ch) { ch = m.ch; d.appendChild(el('h3', '', WM.CHAPTERS[ch])); ul = el('ul', 'mlist'); d.appendChild(ul); }
-      const li = el('li'), b = el('button', 'mitem' + (m === S.m ? ' here' : '')), c = P().cleared[m.id], s = m.star && m.star.need.every((k) => (P().stars[m.id] || []).includes(k));
-      b.innerHTML = `<i>${c ? '✓' : ''}</i><span>${esc(m.title)}</span>${s ? '<em aria-label="別解も発見">★</em>' : ''}`; b.disabled = !open(m);
+      const li = el('li'), b = el('button', 'mitem' + (m === S.m ? ' here' : '')), c = store.cleared[m.id], s = m.star && m.star.need.every((k) => (store.stars[m.id] || []).includes(k));
+      b.innerHTML = `<i>${c ? '✓' : ''}</i><span>${esc(m.title)}</span>${c && store.solo[m.id] ? '<small>助けなし</small>' : ''}${s ? '<em aria-label="別解も発見">★</em>' : ''}`; b.disabled = !open(m);
       b.onclick = () => { d.close(); start(m); }; li.appendChild(b); ul.appendChild(li);
     });
-    if (store.zukan.length) {
-      d.appendChild(el('h3', '', 'へんな波図鑑')); const z = el('div', 'zukan');
-      store.zukan.forEach((q) => { const c = el('figure'), cv = el('canvas'); c.append(cv); const k = el('figcaption', '', esc(q.n)); k.appendChild(WM.mathEl(q.row)); c.appendChild(k); z.appendChild(c); q.cv = cv; });
-      d.appendChild(z);
-      setTimeout(() => store.zukan.forEach((q) => { const c = compile(q.row), cv = q.cv; delete q.cv; WM.graph.wave(cv, { curves: [{ f: (x) => c.fn(Object.assign({ x, t: 2 }, q.v)), color: C.mine, width: 2 }], small: true }); }), 60);
-    }
+    if (store.cleared.M8) { d.appendChild(el('h3', '', 'x の入れ方と、起きたこと')); d.appendChild(triesEl()); }
+    d.appendChild(el('h3', '', '助け'));
+    const l = el('label', 'check', `<input type="checkbox"> 助けを隠す（${WAIT}回ためすまで出さない）`), i = l.firstChild; i.checked = store.strict;
+    i.onchange = () => { store.strict = i.checked; save(); renderMission(); }; d.appendChild(l);
     const a = el('div', 'acts');
-    const o = S.mode === 'normal' ? 'hard' : 'normal', twin = WM.missionList(o).find((m) => m.id === S.m.id) || WM.missionList(o).find((m) => m.id === 'M10');
-    const b1 = el('button', 'btn sub', `${o === 'normal' ? 'ノーマル' : 'ハード'}に替える`);
-    b1.onclick = () => {
-      const from = P(); S.mode = o;                                   // 同じ場所から続けられるように、手前までを済みにする
-      main().some((m) => { if (m === twin) return true; if (from.cleared[m.id] || m.only) P().cleared[m.id] = true; if (!P().forms[m.id] && from.forms[m.id]) P().forms[m.id] = from.forms[m.id]; return false; });
-      save(); d.close(); start(twin);
-    };
     const b2 = el('button', 'btn sub', 'はじめの画面へ'); b2.onclick = () => { d.close(); goHome(); };
-    const b3 = el('button', 'link', 'このモードの記録を消して、最初から');
-    b3.onclick = () => { if (b3.dataset.sure) { store[S.mode] = fresh(); save(); d.close(); start(main()[0]); } else { b3.dataset.sure = 1; b3.textContent = 'もう一度押すと、記録を消す'; } };
+    const b3 = el('button', 'link', '記録を消して、最初から');
+    b3.onclick = () => { if (b3.dataset.sure) { Object.assign(store, fresh()); save(); d.close(); start(main()[0]); } else { b3.dataset.sure = 1; b3.textContent = 'もう一度押すと、記録を消す'; } };
     const b0 = el('button', 'btn', '閉じる'); b0.onclick = () => d.close();
-    a.append(b0, b1, b2, b3); d.appendChild(a); d.showModal(); d.scrollTop = 0;
+    a.append(b0, b2, b3); d.appendChild(a); d.showModal(); d.scrollTop = 0;
   }
   function goHome() {
     $('home').hidden = false; $('app').hidden = true;
-    document.querySelectorAll('.mode').forEach((b) => {
-      const p = store[b.dataset.mode], a = WM.missionList(b.dataset.mode).filter((m) => m.ch < 5), n = a.filter((m) => p.cleared[m.id]).length;
-      b.querySelector('i').textContent = p.cur ? `続きから（${a.length}問中${n}問クリア）` : `全${a.length}問`;
-    });
+    const b = $('go'), p = store, a = main(), n = a.filter((m) => p.cleared[m.id]).length;
+    b.querySelector('b').textContent = p.cur ? '続きから' : 'はじめる'; b.querySelector('i').textContent = p.cur ? `${a.length}問中${n}問クリア` : `全${a.length}問`;
   }
-  function enter(mode) {
-    S.mode = mode; $('home').hidden = true; $('app').hidden = false;
-    const c = P().cur && list().find((m) => m.id === P().cur);
-    const m = c && !P().cleared[c.id] ? c : main().find((q) => !P().cleared[q.id]) || c || main()[0];
+  function enter() {
+    $('home').hidden = true; $('app').hidden = false;
+    const c = store.cur && list().find((m) => m.id === store.cur);
+    const m = c && !store.cleared[c.id] ? c : main().find((q) => !store.cleared[q.id]) || c || main()[0];
     start(m);
   }
 
   /* ---------- 準備 ---------- */
   pad = WM.keypad($('keys'), act);
   WM.keyboard(act, () => !$('app').hidden && !$('sheet').open && !$('menu').open);
-  document.querySelectorAll('.mode').forEach((b) => { b.onclick = () => enter(b.dataset.mode); });
+  $('go').onclick = enter;
   $('menuBtn').onclick = menu;
   $('play').onclick = () => { S.play = !S.play; renderTools(); };
   $('slow').onclick = () => { S.slow = !S.slow; renderTools(); };

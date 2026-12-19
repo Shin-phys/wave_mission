@@ -2,7 +2,7 @@
 const WM = require('../js/expr.js');
 require('../js/judge.js');
 const { toRow, toText, compile } = WM.expr;
-const { J, wave, oddName } = WM.judge;
+const { J, wave, xCell } = WM.judge;
 
 let bad = 0, n = 0;
 const C = (s) => compile(toRow(s));
@@ -45,15 +45,12 @@ ok('M4', 'y=sin({2πt|3})'); ok('M4', 'y=sin({2π|3}t)'); ok('M4', 'y=sin({2*3.1
 ok('M5', 'y=2sin({2πt|3})');
 ok('M6', 'y=2sin({2πt|3}+{π|2})', {}, 'sin'); ok('M6', 'y=2cos({2πt|3})', {}, 'cos');
 ok('M7', 'y=2sin({2πt|3}+{π|6})', {}, 'up'); ok('M7', 'y=2sin({2πt|3}+{5π|6})', {}, 'down');
-ok('M9', 'y=2sin({2π(t-0.5)|3})'); ok('M9', 'y=2sin({2πt|3}-{π|3})');
-ok('M10', 'y=2sin({2π(t-{x|2})|3})'); ok('M10', 'y=2sin({2πt|3}-{2πx|6})');
-ok('M10a', 'y=2sin({2πt|3}-x)'); ok('M10a', 'y=sin(x-t)'); ok('M10a', 'y=sin(5t-2x)');
-ng('M10a', 'y=2sin({2πt|3}+x)', /左へ/); ng('M10a', 'y=2sin({2πt|3})', /水平/); ng('M10a', 'y=2sin(tx)', /形が変わ/); ng('M10a', 'y=2sin({2πt|3})-x', /形が変わ/); ng('M10', 'y=2sin({2πt|3}-x)', /./);
-is('M10a 近道', run('M10a', 'y=2sin({2πt|3}-{2πx|10})').goal, true);
-is('M10 近道', run('M10', 'y=2sin({2πt|3}-{2πx|10})').goal, true);
-ok('M11', 'y=2sin({2π(t+{x|2})|3})');
-ok('M12', 'y=2sin({2πt|3}-{2πx|10})'); ok('M12', 'y=2sin({2π(t-0.3x)|3})');
-ok('M13', 'y=2sin({2πt|3}-{2πx|4})');
+ok('delay', 'y=2sin({2π(t-0.5)|3})'); ok('delay', 'y=2sin({2πt|3}-{π|3})');
+ok('right', 'y=2sin({2π(t-{x|2})|3})'); ok('right', 'y=2sin({2πt|3}-{2πx|6})');
+ng('right', 'y=2sin({2πt|3}-{2πx|10})', /0\.3 s遅れて/); is('M8 ゴール', run('M8', 'y=2sin({2πt|3}-{2πx|10})').goal, true);
+ok('left', 'y=2sin({2π(t+{x|2})|3})');
+ok('goal', 'y=2sin({2πt|3}-{2πx|10})'); ok('goal', 'y=2sin({2π(t-0.3x)|3})');
+ok('len4', 'y=2sin({2πt|3}-{2πx|4})');
 is('M14', J.order(F(C('y=3sin({2πt|5}-{2πx|4})')), { A: 3, T: 5, L: 4 }).ok, true);
 
 /* 誤答と返す言葉 */
@@ -62,14 +59,14 @@ ng('M3', 'y=sin({πt|10})', /跳ね返った/, { L: 10 }); ng('M3', 'y=sin(t)', 
 ng('M4', 'y=sin({3πt|2})', /約1.33 s/); ng('M4', 'y=sin({4πt|3})', /2往復/); ng('M4', 'y=sin({360t|3})', /ラジアン/);
 ng('M5', 'y=sin({2πt|3})', /1 m/);
 ng('M6', 'y=2sin({2πt|3})', /0 m から/); ng('M6', 'y=2sin({2πt|3})+2', /中心/);
-ng('M9', 'y=2sin({2πt|3})-0.5', /0.5 m下/); ng('M9', 'y=2sin({2πt|3}-0.5)', /約0.24 s/); ng('M9', 'y=2sin({2π(t+0.5)|3})', /早く/); ng('M9', 'y=2sin({2πt|3})', /同時/);
-ng('M10', 'y=2sin({2π(t-2x)|3})', /2 s遅れて/); ng('M10', 'y=2sin({2π({x|2}-t)|3})', /原点/); ng('M10', 'y=2sin({2π(t+{x|2})|3})', /左へ/);
-ng('M10', 'y=2sin(tx)', /形が変わ/); ng('M10', 'y=2sin({2πt|3})', /水平/); ng('M10', 'y=2sin(x)', /止まって/);
-ng('M11', 'y=2sin({2π(t-{x|2})|3})', /右へ/);
-ng('M12', 'y=2sin({2πt|3}-{πx|10})', /π/); ng('M12', 'y=2sin({2πt|3}-{4πx|10})', /2つ/); ng('M12', 'y=2sin({2πt|3}-{2πx|6})', /6 m/);
-is('M12 片方だけ✓', run('M12', 'y=2sin({2πt|3}-{4πx|10})').checks.map((c) => c.ok).join(), 'true,false');
-is('M12 ✓なし', run('M12', 'y=2sin({2πt|3}-{2πx|6})').checks.map((c) => c.ok).join(), 'false,false');
-ng('M13', 'y=2sin({2πt|3}-8πx)', /0.25 m/);
+ng('delay', 'y=2sin({2πt|3})-0.5', /0.5 m下/); ng('delay', 'y=2sin({2πt|3}-0.5)', /約0.24 s/); ng('delay', 'y=2sin({2π(t+0.5)|3})', /早く/); ng('delay', 'y=2sin({2πt|3})', /同時/);
+ng('right', 'y=2sin({2π(t-2x)|3})', /2 s遅れて/); ng('right', 'y=2sin({2π({x|2}-t)|3})', /原点/); ng('right', 'y=2sin({2π(t+{x|2})|3})', /左へ/);
+ng('right', 'y=2sin(tx)', /形が変わ/); ng('right', 'y=2sin({2πt|3})', /水平/); ng('right', 'y=2sin(x)', /止まって/);
+ng('left', 'y=2sin({2π(t-{x|2})|3})', /右へ/);
+ng('goal', 'y=2sin({2πt|3}-{πx|10})', /π/); ng('goal', 'y=2sin({2πt|3}-{4πx|10})', /2つ/); ng('goal', 'y=2sin({2πt|3}-{2πx|6})', /6 m/);
+is('M12 片方だけ✓', run('goal', 'y=2sin({2πt|3}-{4πx|10})').checks.map((c) => c.ok).join(), 'true,false');
+is('M12 ✓なし', run('goal', 'y=2sin({2πt|3}-{2πx|6})').checks.map((c) => c.ok).join(), 'false,false');
+ng('len4', 'y=2sin({2πt|3}-8πx)', /0.25 m/);
 
 /* 文字式 */
 const g = (e) => wave({ A: e.A, T: e.T, L: e['λ'] });
@@ -87,9 +84,16 @@ is('向きが逆', L('y=Asin({2πx|λ}-{2πt|T})').ok, false);
 const f = (s) => F(C(s));
 is('E3', J.E3(f('y=2sin({2πt|3}-{2πx|10})'), f('y=2sin({2πt|3}+{2πx|10})')).ok, true);
 is('E3 同じ向き', J.E3(f('y=2sin({2πt|3}-{2πx|10})'), f('y=2sin({2πt|3}-{2πx|10})')).ok, false);
-is('図鑑1', oddName(f('y=2sin(tx)')), '形が変わり続ける波'); is('図鑑2', oddName(f('y=xsin(t)')), '右ほど大きくゆれる線');
-is('図鑑3', oddName(f('y=tsin(x)')), 'だんだん大きくなる波'); is('図鑑4', oddName(f('y=2sin(x)')), '止まった波');
-is('図鑑5', oddName(f('y=2sin(t)sin(x)')), 'その場でゆれる波'); is('図鑑6', oddName(f('y=2sin(t-x)')), '');
+/* x の入れ方の4分類と、M8 の判定 */
+WM.TRIES = { oa: { msg: 'ななめ' }, om: { msg: 'ゆれ幅' }, ia: { msg: '' }, im: { msg: '形が変わり続け' } };
+const cell = (q) => { const r = toRow(q); return xCell(r, F(compile(r))); };
+[['y=x+2sin({2πt|3})', 'oa'], ['y=2sin({2πt|3})-x', 'oa'], ['y=x2sin({2πt|3})', 'om'], ['y=2xsin({2πt|3})', 'om'], ['y={2sin({2πt|3})|x}', 'om'],
+  ['y=2sin(x+{2πt|3})', 'ia'], ['y=2sin({2πt|3}-x)', 'ia'], ['y=2sin({2πt-x|3})', 'ia'], ['y=2sin({2πx+t|3})', 'ia'], ['y=2sin(x{2πt|3})', 'im'], ['y=2sin({2πt|x+3})', 'im'],
+  ['y=2sin({2πx|3})', ''], ['y=xsin(t-x)', ''], ['y=2sin({2πt|3})', '']].forEach(([q, w]) => is('分類 ' + q, cell(q), w));
+const m8 = (q, want) => { const r = toRow(q), c = compile(r); return J.M8(F(c), c, { want, cell: xCell(r, F(c)) }); };
+is('M8 左', m8('y=2sin({2πt|3}+x)', 0).ok, true); is('M8 左の向き', m8('y=2sin({2πt|3}+x)', 0).dir, -1); is('M8 右', m8('y=2sin({2πt|3}-x)', 1).ok, true); is('M8 ゆっくり', m8('y=2sin({2πx+t|3})', 0).ok, true);
+is('M8 逆', m8('y=2sin({2πt|3}+x)', 1).ok, false); is('M8 逆の言葉', m8('y=2sin({2πt|3}+x)', 1).msg, '左へ進んでいる。');
+is('M8 外', /ななめ/.test(m8('y=x+2sin({2πt|3})', 0).msg), true); is('M8 掛ける', /形が変わり/.test(m8('y=2sin(x{2πt|3})', 0).msg), true); is('M8 止まる', /止まって/.test(m8('y=2sin({2πx|3})', 0).msg), true); is('M8 なし', /水平/.test(m8('y=2sin({2πt|3})', 0).msg), true);
 
 console.log(bad ? `${n}件中 ${bad}件 失敗` : `${n}件すべて成功`);
 process.exit(bad ? 1 : 0);

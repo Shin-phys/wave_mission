@@ -167,7 +167,7 @@
     },
 
     /* x = 1 m の玉を 0.5 s 遅らせる */
-    M9(f) {
+    delay(f) {
       const r = readAt(f, 1, 3), d = r.delay;
       const list = [chk('振幅2 m・周期3 sのまま', r.clean && near(r.A, 2) && Math.abs(r.mean) < 0.1), chk('原点より0.5 s遅れる', r.clean && Math.abs(d - 0.5) < 0.03)];
       let msg = '';
@@ -179,17 +179,20 @@
       else msg = `遅れたけれど、${num(d)} s。0.5 s前の時刻を使うには？`;
       return out(list, msg);
     },
-    /* ハードの1段階目：右へ進めば、速さも振幅も問わない */
-    M10a(f) {
-      if (same(f, wave(WM.GOAL), 2, 3)) return J.M10(f);
-      const m = measure(f), go = m.sine && m.travel;
-      return out([chk('同じ形のまま進む', go), chk('右へ進む', go && m.v > 0)], waveChecks(f, { A: 2, T: 3, L: 6 }).msg);
+    /* x を入れて進む波を作る。ctx.want は求める向き（0 ならどちらでもよい）、ctx.cell は x の入れ方 */
+    M8(f, c, ctx) {
+      const m = measure(f), go = m.travel, dir = go ? Math.sign(m.v) : 0, want = ctx.want || 0;
+      const list = [chk('場所によって高さが違う', m.hasX), chk('同じ形のまま進む', go)];
+      if (want) list.push(chk(want > 0 ? '右へ進む' : '左へ進む', dir === want));
+      let msg = '';
+      if (!m.hasX) msg = 'まだ水平な線のまま。式に x の情報が入っていない。';
+      else if (!m.hasT) msg = '波の形のまま、止まっている。式に t が残っている？';
+      else if (!go) msg = ctx.cell ? WM.TRIES[ctx.cell].msg : '';
+      else if (want && dir !== want) msg = `${dir > 0 ? '右' : '左'}へ進んでいる。`;
+      return Object.assign(out(list, msg), { dir, goal: same(f, wave(WM.GOAL), 2, 3) });
     },
-    M10(f) {
-      if (same(f, wave(WM.GOAL), 2, 3)) return Object.assign(out([chk('ゴールの波と重なる', true)], ''), { goal: true });
-      return J.speed(f, 1);
-    },
-    M11(f) { return J.speed(f, -1); },
+    right(f) { return J.speed(f, 1); },
+    left(f) { return J.speed(f, -1); },
     speed(f, dir) {
       const m = measure(f), target = wave({ A: 2, T: 3, L: 6, dir });
       const o = waveChecks(f, { A: 2, T: 3, L: 6, dir });
@@ -206,7 +209,7 @@
       return r;
     },
     /* 空間のつなぎ目とゴール */
-    M12(f) {
+    goal(f) {
       const ss = lin(0, 3, 13).map((t) => seam((x) => f(x, t), WM.W));
       const m = measure(f), joint = ss.every((s) => s.value || Math.abs(s.jump) < 0.1) && ss.every((s) => s.slope) && m.hasX;
       const goal = same(f, wave(WM.GOAL), 2, 3), o = waveChecks(f, WM.GOAL);
@@ -217,7 +220,7 @@
       const r = out([chk('つなぎ目が滑らか', joint), chk('ゴールの波と重なる', goal)], msg);
       return r;
     },
-    M13(f) { return J.order(f, { A: 2, T: 3, L: 4 }); },
+    len4(f) { return J.order(f, { A: 2, T: 3, L: 4 }); },
     order(f, o) {
       const w = waveChecks(f, o), k = w.c;
       const r = out([k.dir, k.A, k.T, k.L, k.o], w.msg);
@@ -225,7 +228,7 @@
       if (r.ok) r.checks.forEach((c) => { c.ok = true; });
       return r;
     },
-    /* 文字式。letters に挙げた文字だけを変え、ほかは M13 の値のままにする */
+    /* 文字式。letters に挙げた文字だけを変え、ほかは M14 の値のままにする */
     letters(c, letters, make) {
       const base = { A: 2, T: 3, 'λ': 4 }, rng = { A: [0.5, 3], T: [1, 6], 'λ': [2, 12] };
       const env = (e) => Object.assign({}, e, { v: e['λ'] / e.T, f: 1 / e.T });
@@ -270,19 +273,26 @@
     },
   };
 
-  /* へんな波の名前 */
-  function oddName(f) {
+  /* x の入れ方を4つに分ける。 o…sin の外、i…かっこの中／a…足し引き、m…掛け算など */
+  function xCell(row, f) {
+    const { isObj, isOpen } = WM.expr; let inside = false, outside = false;
+    (function walk(r, depth) {
+      const st = [];
+      r.forEach((n) => {
+        if (isObj(n)) (n.k === 'frac' ? [n.n, n.d] : [n.c]).forEach((q) => walk(q, depth + st.filter(Boolean).length));
+        else if (isOpen(n)) st.push(n !== '(');
+        else if (n === ')') st.pop();
+        else if (n === 'x') { if (depth + st.filter(Boolean).length) inside = true; else outside = true; }
+      });
+    })(row, 0);
     const m = measure(f);
-    if (!m.hasX || m.travel) return '';
-    if (!m.hasT) return '止まった波';
-    const rms = (xs, ts) => { let s = 0, n = 0; for (const x of xs) for (const t of ts) { s += f(x, t) ** 2; n++; } return Math.sqrt(s / n); };
-    const all = lin(0, 10, 41), T = lin(0, 6, 41);
-    if (rms(all, lin(8, 12, 41)) > 1.6 * rms(all, lin(1, 5, 41))) return 'だんだん大きくなる波';
-    if (rms(lin(7, 10, 31), T) > 1.6 * rms(lin(1, 4, 31), T)) return '右ほど大きくゆれる線';
-    if (m.sine) return 'その場でゆれる波';
-    return '形が変わり続ける波';
+    const ts = lin(0, 3, 13);
+    if (inside === outside || !ts.some((t) => Math.abs(f(2, t) - f(2, 0)) > 1e-6)) return '';   // t が消えた式は数えない
+    if (inside) return m.travel ? 'ia' : 'im';
+    const d = [2, 5, 9].map((x) => ts.map((t) => f(x, t) - f(0.5, t)));     // 足し算なら、場所による差が時刻によらない
+    return d.every((q) => Math.max(...q) - Math.min(...q) < 1e-6) ? 'oa' : 'om';
   }
 
-  WM.judge = { J, wave, osc, measure, readAt, seam, oddName, same, num };
+  WM.judge = { J, wave, osc, measure, readAt, seam, xCell, same, num };
   if (typeof module !== 'undefined') module.exports = WM;
 })(typeof window !== 'undefined' ? window : globalThis);

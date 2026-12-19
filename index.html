@@ -19,10 +19,7 @@
     <p class="lead">この波を、式で作ろう。</p>
     <canvas id="heroWave" aria-label="ゴールの波。右へ進んでいる"></canvas>
     <p class="spec">振幅2 m、周期3 s、波長10 mの、右向きの進行波</p>
-    <div class="modes">
-      <button class="mode" data-mode="normal"><b>ノーマル</b><span>小さな問いを順に解いて進む</span><i></i></button>
-      <button class="mode" data-mode="hard"><b>ハード</b><span>目標だけを手がかりに、自分で式を探す</span><i></i></button>
-    </div>
+    <button id="go" class="mode"><b>はじめる</b><i></i></button>
   </div>
 </section>
 
@@ -30,7 +27,7 @@
 <div id="app" class="app" hidden>
   <header class="bar">
     <button id="menuBtn" class="bar-btn" aria-label="メニューを開く"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
-    <div class="bar-title"><span id="barMode"></span><strong id="barName"></strong></div>
+    <div class="bar-title"><strong id="barName"></strong></div>
     <div id="track" class="track" role="img"></div>
   </header>
 

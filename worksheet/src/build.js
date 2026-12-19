@@ -19,7 +19,7 @@ function build(teacher) {
   const row = (cells, ws, h) => new D.Table({ width: { size: cm(17), type: D.WidthType.DXA }, columnWidths: ws.map(cm), borders: Object.assign({ insideHorizontal: none, insideVertical: none }, NB), rows: [new D.TableRow(Object.assign({ children: cells }, h ? { height: { value: cm(h), rule: D.HeightRule.ATLEAST } } : {}))] });
   const box = { style: D.BorderStyle.SINGLE, size: 6, color: '16283A' };
   const why = teacher
-    ? [P([A('x の情報が式に入ると、場所によって y の値が変わるから。')]), P([A('x〔m〕の点は、原点より x/v〔s〕遅れて同じ動きをする。隣ほど遅れて振動するので、波の形になって進む。')])]
+    ? [P([A('原点の振動が、x = 1 m には遅れて届くから。')]), P([A('かっこの中で x を引くと、右の玉ほど振動が遅れる。原点の山が右の玉へ順に届いていくので、波は右へ進む。')])]
     : [lines(3)];
   return new D.Document({
     creator: '波の式ミッション', title: '波の式ミッション ワークシート',
@@ -46,7 +46,8 @@ function build(teacher) {
           cell([P([T('時刻0に、最高点から')]), P([img('b', 8.3, 5.2)])], 8.5),
           cell([P([T('時刻0に、最高点の半分から（2通りある）')]), P([img('c', 8.3, 5.2)])], 8.5),
         ], [8.5, 8.5]),
-        H('③ 式に x が入ると、水平だった線が波になった。なぜだろう。自分の言葉で書こう。'),
+        H('③ 式で x を引いた波は、なぜ右へ進むのだろう（ミッション「原点の振動が届く」のあとに）'),
+        P([T('原点と x = 1 m の玉の動きを比べて、自分の言葉で書こう。')]),
         ...why,
         H('④ たどり着いた波の式'),
         row([
