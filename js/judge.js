@@ -118,6 +118,11 @@
       return out([chk('グラフが出た', c.kind === 'graph'), chk('y が sin t の値になっている', same(f, osc(1, PI2), 1, PI2))],
         c.kind !== 'graph' ? '値だけが変わっている。先頭に「y =」を付けるとどうなる？' : 'sin t の値を、そのまま y にしよう。');
     },
+    /* 1段目：式は y = sin t のままで、くり返す時間だけを変える */
+    M3time(f, c, ctx) {
+      if (!same(f, osc(1, PI2), 1, PI2)) return out([chk('式は y = sin t のまま', false)], 'ここでは式を変えずに、くり返す時間だけを変えよう。');
+      return J.M3(f, c, ctx);
+    },
     /* 時間のつなぎ目。L はくり返す時間 */
     M3(f, c, ctx) {
       const L = ctx.L, m = measure(f);
@@ -128,7 +133,7 @@
       let msg = `${Math.abs(s.jump) < 0.1 && s.slope ? 'あと少し。まだ' : 'つなぎ目で'}${num(Math.abs(s.jump))} m跳ぶ。`;
       if (s.value && !s.slope) msg = 'つながったけれど、跳ね返った。終わりの瞬間、線はどちらへ動いていた？';
       else if (near(L, 6) && Math.abs(L - 6) < 0.01) msg = `6秒ではまだ${num(Math.abs(s.jump))} m跳ぶ。1往復は、6秒より少しだけ長い。`;
-      return out(list, msg, ctx.changedL ? 'L' : 'f');
+      return out(list, msg);
     },
     M4(f) {
       const m = measure(f);

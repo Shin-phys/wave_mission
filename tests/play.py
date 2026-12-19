@@ -9,7 +9,7 @@ F = 'frac'; L = '!left'; R = '!right'; B = '!back'
 wave = lambda a, t, l: ['!clear', 'y', '=', *a, 'sin(', '2', 'π', 't', F, *t, R, '-', '2', 'π', 'x', F, *l]
 SOLO = {
     'M1': [['sin(', 't'], [L, L, L, 'y', '=']],
-    'M3': [['!clear', 'y', '=', 'sin(', '2', 'π', 't', F, '1', '0']],
+    'M3': [['!clear', '6', '.', '2', '8'], ['!clear', 'y', '=', 'sin(', '2', 'π', 't', F, '1', '0']],
     'M4': [['!clear', 'y', '=', 'sin(', '2', 'π', 't', F, '3']], 'M5': [['!clear', 'y', '=', '2', 'sin(', '2', 'π', 't', F, '3']],
     'M6': [['!clear', 'y', '=', '2', 'cos(', '2', 'π', 't', F, '3']], 'M7': [[L, '+', 'π', F, '6']],
     # カーソルは「=」のすぐ右から。x + → 外で掛ける → 中で掛ける → 中で足す → 符号を変える
@@ -22,7 +22,7 @@ SOLO = {
     'E1': [['!clear', 'y', '=', 'A', 'sin(', '2', 'π', 't', F, 'T', R, '+', '2', 'π', 'x', F, 'λ']], 'E2': [[L, '+', 'π', F, '2']],
     'E3': [['2', 'sin(', '2', 'π', 't', F, '3', R, '+', '2', 'π', 'x', F, '1', '0']],
 }
-HELP = dict(SOLO, M16=[[L, L, B, 'λ'], [L] * 8 + [B, 'T'], [L] * 7 + [B, 'A']])
+HELP = dict(SOLO, M3=[['!clear', '2', 'π'], SOLO['M3'][1]], M16=[[L, L, B, 'λ'], [L] * 8 + [B, 'T'], [L] * 7 + [B, 'A']])
 
 def run(b, helped, size, keys):
     pg = b.new_page(viewport=size, device_scale_factor=2, has_touch=size['width'] < 900)
@@ -57,14 +57,16 @@ def run(b, helped, size, keys):
             pg.wait_for_timeout(80); snap('M2d'); press(['6', '.', '2', '5', '!check'])
         elif mid in ('M9', 'E4'): minis()
         else:
-            if helped:
+            def aids():
                 for t in ('問いを分ける', '例を見る'):
                     c = pg.locator('.help .chip', has_text=t)
                     if c.count(): c.click(); pg.wait_for_timeout(60); snap(mid + ('-split' if t[0] == '問' else '-ex'))
                 while pg.locator('.help .chip', has_text='ヒント').count(): pg.locator('.help .chip', has_text='ヒント').click()
                 minis(); snap(mid + '-help')
             for i, seq in enumerate(keys[mid]):
+                if helped: aids()
                 press(seq); pg.click('#keys [data-a="!check"]'); pg.wait_for_timeout(80); snap(f'{mid}-{i}')
+                if pg.evaluate('!!WM.debug.S.wait'): minis()
             minis()
         if not pg.evaluate("document.getElementById('sheet').open"):
             snap('FAIL'); print('止まった:', name, mid, pg.inner_text('#feed') if pg.is_visible('#feed') else '', pg.get_attribute('.field .math', 'aria-label')); break

@@ -43,6 +43,7 @@
   const main = () => list().filter((m) => m.ch < 5);
   const stages = () => (S.fine ? S.m.fine : S.m.stages);
   const stg = () => (S.zoom === null ? stages()[S.stage] : S.m.reads[S.read]);
+  const aid = (k) => stg()[k] || S.m[k];                              // 段階ごとの助けがあれば、そちらを使う
   const still = () => S.m.kind === 'quiz' || (S.m.kind === 'draw' && S.zoom === null);   // 式を打たない場面
   const minis = () => S.qs;                                           // いま順に聞いている小問
   const ask = (qs) => { S.qs = qs; S.mini = 0; };
@@ -77,7 +78,7 @@
     drawVars([...used]);
   }
   function loopL() {
-    if (S.m.loopField && fields[1]) { const b = bind(fields[1].row); const v = b.c.kind === 'value' && b.fn && !b.c.vars.size ? b.fn(0, 0) : NaN; return v >= 0.5 && v <= 60 ? v : 10; }
+    if (stg().loopField && fields[1]) { const b = bind(fields[1].row); const v = b.c.kind === 'value' && b.fn && !b.c.vars.size ? b.fn(0, 0) : NaN; return v >= 0.5 && v <= 60 ? v : 10; }
     if (S.m.letters) return now.c.vars.has('T') ? S.vars.T : 3;
     if (S.m.read) return S.m.read[minis()[S.hold ? S.mini - 1 : Math.min(S.mini, minis().length - 1)].r].L;
     return stg().L || S.m.L || 3;
@@ -101,7 +102,7 @@
     if (tpl !== null) add(S.m.special === 'sum' ? 'y₁' : '', tpl === 'keep' ? S.keep : toRow(tpl), { after: val });
     if (st.caret) fields[0].set(fields[0].row, st.caret);
     if (st.tpl2) add('y₂', toRow(st.tpl2));
-    if (S.m.loopField) add('くり返す時間　0 〜', toRow('10'), { cls: 'small', after: el('span', 'unit', 's') });
+    if (stg().loopField) add('くり返す時間　0 〜', toRow('10'), { cls: 'small', after: el('span', 'unit', 's') });
     if (!quiet && stg().tpl) {
       const b = el('button', 'chip reset', '戻す'); b.type = 'button'; b.title = '最初の式に戻す'; b.setAttribute('aria-label', '最初の式に戻す');
       b.onclick = () => { buildFields(); hideFeed(); }; host.lastChild.appendChild(b);
@@ -110,7 +111,7 @@
       const k = el('button', 'chip fold', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM6.5 8.5h0M10 8.5h0M14 8.5h0M17.5 8.5h0M8 12.5h8M9 19l3 3 3-3"/></svg>');
       k.type = 'button'; k.setAttribute('aria-label', 'キーをしまう・出す'); k.onclick = () => { $('keys').hidden = !$('keys').hidden; }; host.firstChild.appendChild(k);
     }
-    if (quiet) fields.forEach((f) => f.activate(false)); else focus(st.tpl2 ? fields[1] : fields[0]);
+    if (quiet) fields.forEach((f) => f.activate(false)); else focus(st.tpl2 || st.loopField ? fields[1] : fields[0]);
     read();
   }
   function focus(f) { if ($('dock').classList.contains('quiet')) return; active = f; $('keys').hidden = false; fields.forEach((q) => q.activate(q === f)); }
@@ -147,9 +148,10 @@
     if (!isFinite(v)) return feed('tip', [el('p', '', '読んだ値を、数で入れよう。')]);
     if (v < q.lo - e || v > q.hi + e) { S.fails++; const w = q.wrong.find(([a, z]) => v >= a - e && v <= z + e); feed('no', [el('p', '', esc(w ? w[2] : q.no))]); return renderMission(); }
     if (S.read === S.m.reads.length - 1) { hideFeed(); $('keys').hidden = true; return done(null); }
-    S.read++; S.fails = 0; S.hint = 0; buildFields(); renderMission(); feed('ok', [el('p', '', `✓ ${esc(stg().pass)}`)]);
+    S.read++; S.fails = 0; S.hint = 0; S.said = stg().pass; hideFeed(); buildFields(); renderMission();
   }
   function check() {
+    if (S.wait) return;                                                // 次の段階へ進む前の問いに、先に答えさせる
     if (S.zoom !== null) return checkRead();
     if (now.c.kind === 'empty') return feed('tip', [el('p', '', '式を入力してから押そう。')]);
     if (now.c.kind === 'error') return feed('tip', [el('p', '', esc(now.c.err))]);
@@ -159,10 +161,10 @@
       return settle(st.judge2(now.fn, now2.fn));
     }
     const ctx = { L: loopL() };
-    if (S.m.loopField) {
+    if (stg().loopField) {
       const b = bind(fields[1].row);
       if (!(b.c.kind === 'value' && b.fn)) return feed('tip', [el('p', '', 'くり返す時間に、数を入れよう。')]);
-      ctx.L = b.fn(0, 0); ctx.changedL = Math.abs(ctx.L - 10) > 0.01 && WM.judge.same(now.fn, form(WM.M1_FORM), 1, 6);
+      ctx.L = b.fn(0, 0);
     }
     if (S.m.tries && now.c.kind === 'graph') {
       const k = WM.judge.xCell(fields[0].row, now.fn);
@@ -172,6 +174,7 @@
     if (now.c.kind === 'value' && st.judge !== WM.judge.J.M1a && st.judge !== WM.judge.J.M1b) return feed('tip', [el('p', '', '先頭に「y =」を付けて、グラフにしよう。')]);
     return settle(st.judge(now.fn, now.c, ctx));
   }
+  const pick = (qs) => (qs || []).filter((q) => !q.when || q.when(fields.map((f) => toText(f.row)).join()));
   function settle(r) {
     const p = store, id = S.m.id;
     if (!r.ok) {
@@ -185,16 +188,22 @@
     if (!S.m.final || !p.forms[id] || r.variant !== 'v') p.forms[id] = WM.expr.unbox(fields[0].row);
     save();
     if (S.stage < stages().length - 1) {
+      const qs = S.asked === S.stage ? [] : pick(stg().need);
+      S.asked = S.stage;
+      if (qs.length) { ask(qs); S.wait = r; hideFeed(); $('keys').hidden = true; renderMission(); $('mission').scrollTop = 0; return; }
       // 先の段階まで満たしていれば、まとめて進む
       const next = stages()[S.stage + 1], keep = WM.expr.clone(fields[0].row);
       if (S.fine && next.judge(now.fn, now.c, {}).ok) { S.stage++; return settle(next.judge(now.fn, now.c, {})); }
       S.stage++; S.fails = 0; S.hint = 0; S.dir = r.dir || 0;
+      if (next.split) { S.split = false; ask([]); }
+      if (next.ex) S.ex = false;
+      S.said = `${next.pass || '合格。'}${r.goal ? 'しかも、ゴールの波と重なった。' : ''}`;
       S.keep = keep; renderMission();
       if (next.tpl !== 'keep') buildFields();
-      feed('ok', [el('p', '', `✓ ${next.pass ? esc(next.pass) : '合格。'}${r.goal ? 'しかも、ゴールの波と重なった。' : '次へ進もう。'}`)]);
+      hideFeed();
       return;
     }
-    if (!S.passed) ask((S.m.need || []).filter((q) => !q.when || q.when(fields.map((f) => toText(f.row)).join())).concat(S.ex && S.m.why ? [S.m.why] : []));
+    if (!S.passed) ask(pick(S.m.need).concat(S.ex && S.m.why ? [S.m.why] : []));
     S.passed = true;
     if (S.mini < minis().length) {
       hideFeed(); $('keys').hidden = true; renderMission(); $('mission').scrollTop = 0; return;
@@ -243,7 +252,7 @@
 
   /* ---------- ミッションの表示 ---------- */
   function start(m) {
-    Object.assign(S, { m, stage: 0, t: 0, fails: 0, hint: 0, split: false, ex: false, fine: false, used: !!store.cleared[m.id] && !store.solo[m.id], dir: 0, trace: null, checks: {}, lit: null, passed: false, slow: false, probe: null, hold: false, keep: null, zoom: null, zk: 0, read: 0 });
+    Object.assign(S, { m, stage: 0, t: 0, fails: 0, hint: 0, split: false, ex: false, fine: false, used: !!store.cleared[m.id] && !store.solo[m.id], dir: 0, trace: null, checks: {}, lit: null, passed: false, slow: false, probe: null, hold: false, keep: null, zoom: null, zk: 0, read: 0, wait: null, asked: -1, said: '' });
     ask(m.quiz || []);
     S.vars = { A: 2, T: 3, 'λ': 4 };
     S.play = !(m.pause || calm);
@@ -267,6 +276,7 @@
     const n = stages().length;
     h.appendChild(el('p', 'where', `${i >= 0 ? `ミッション${i + 1}／${a.length}　` : ''}${WM.CHAPTERS[S.m.ch]}${n > 1 ? `　（${S.stage + 1}／${n}）` : ''}`));
     const q = minis()[S.mini], text = el('h2', 'ask'); text.appendChild(rich(typeof st.ask === 'function' ? st.ask(S) : st.ask));
+    if (S.said && !S.passed && !S.wait) h.appendChild(el('p', 'nudge pass said', `✓ ${esc(S.said)}`));
     h.appendChild(text);
     if (st.note) { const p = el('p', 'note'); p.appendChild(rich(st.note)); h.appendChild(p); }
     if (S.m.kind === 'draw') renderDraw(h);
@@ -274,7 +284,7 @@
       const b = el('button', 'btn small', q ? '次の式へ' : 'まとめへ');
       b.onclick = () => { S.hold = false; if (q) { view(); renderMission(); } else { S.hold = true; done(null); } };
       h.append(el('p', 'nudge', '3つとも正解。グラフで、周期、波長、速さを確かめよう。'), b);
-    } else if (q) { if (S.passed && S.m.kind !== 'quiz') h.appendChild(el('p', 'nudge pass', '✓ 式は合格。次の問いにも答えよう。')); h.appendChild(miniEl(q)); }
+    } else if (q) { if ((S.passed || S.wait) && S.m.kind !== 'quiz') h.appendChild(el('p', 'nudge pass', S.wait ? '✓ つながった。次の問いにも答えよう。' : '✓ 式は合格。次の問いにも答えよう。')); h.appendChild(miniEl(q)); }
     renderHelp(h);
     if (store.cleared[S.m.id]) {
       const r = el('div', 'again'), b = el('button', 'btn small', '次へ'), nx = nextOf();
@@ -308,6 +318,7 @@
   function finishMini() {
     const left = minis().length - S.mini;
     if (S.m.kind === 'quiz' && !left) { renderMission(); return done(null); }
+    if (S.wait && !left) { const r = S.wait; S.wait = null; return settle(r); }
     if (S.passed && !left) { hideFeed(); return done({ ok: true }); }
     renderMission(); foldKeys(); $('mission').scrollTop = 0;
   }
@@ -332,21 +343,21 @@
   const help = () => { S.used = true; };
   function split() {
     help(); hideFeed();
-    if (S.m.fine) { S.fine = true; S.stage = 0; S.fails = 0; S.hint = 0; buildFields(); } else { S.split = true; ask(S.m.split || []); foldKeys(); }
+    if (S.m.fine) { S.fine = true; S.stage = 0; S.fails = 0; S.hint = 0; buildFields(); } else { S.split = true; ask(aid('split') || []); foldKeys(); }
     renderMission();
   }
   function renderHelp(h) {
-    if (S.passed) return;
-    const st = stg(), hs = st.hints || [], row = el('div', 'help');
+    if (S.passed || S.wait) return;
+    const st = stg(), xm = aid('ex'), hs = st.hints || [], row = el('div', 'help');
     const chip = (label, fn, cls) => { const b = el('button', 'chip ' + (cls || ''), label); b.type = 'button'; b.onclick = () => { fn(); showHelp(); }; row.appendChild(b); };
     if (S.split && S.m.splitText) { h.appendChild(el('p', 'nudge', esc(S.m.splitText))); h.appendChild(triesEl()); }
-    if (S.ex) {
-      const c = el('div', 'ex', `<b>${esc(S.m.ex.t)}</b>`); c.appendChild(WM.mathEl(S.m.ex.f)); const p = el('p'); p.appendChild(rich(S.m.ex.w)); c.appendChild(p); h.appendChild(c);
+    if (S.ex && xm) {
+      const c = el('div', 'ex', `<b>${esc(xm.t)}</b>`); c.appendChild(WM.mathEl(xm.f)); const p = el('p'); p.appendChild(rich(xm.w)); c.appendChild(p); h.appendChild(c);
     }
     if (S.hint) { const b = el('div', 'hints'); hs.slice(0, S.hint).forEach((s) => { const p = el('p'); p.appendChild(rich(s)); b.appendChild(p); }); h.appendChild(b); }
     if (!helpOn() && hs.length) { h.appendChild(el('p', 'note', `助けは、あと${WAIT - S.fails}回ためすと出る。`)); return; }
-    if ((S.m.split || S.m.splitText || S.m.fine) && !S.split && !S.fine) chip('問いを分ける', split, 'main');
-    if (S.m.ex && !S.ex) chip('例を見る', () => { help(); S.ex = true; renderMission(); });
+    if ((aid('split') || S.m.splitText || S.m.fine) && !S.split && !S.fine) chip('問いを分ける', split, 'main');
+    if (xm && !S.ex) chip('例を見る', () => { help(); S.ex = true; renderMission(); });
     if (S.hint < hs.length) chip(hs.length > 1 ? `ヒント（${S.hint + 1}／${hs.length}）` : 'ヒント', () => { if (S.m.kind !== 'draw') help(); S.hint++; renderMission(); });
     if (row.children.length) h.appendChild(row);
   }

@@ -59,7 +59,7 @@
 /* 式の入力 */
 .dock { flex: none; background: var(--desk); box-shadow: 0 -1px 0 var(--line); padding: 0 8px calc(8px + env(safe-area-inset-bottom)); position: relative; }
 .feed { position: absolute; left: 0; right: 0; bottom: 100%; box-shadow: 0 -1px 0 var(--line); padding: 8px 14px; font-size: 15px; line-height: 1.5; background: var(--warn); max-height: 34vh; overflow-y: auto; }
-.feed-x { float: right; width: 40px; height: 36px; margin: -6px -10px 0 4px; font-size: 22px; line-height: 1; } .nudge.pass { color: var(--mine); font-weight: 700; } .feed.ok { background: #dfe8ff; }
+.feed-x { float: right; width: 40px; height: 36px; margin: -6px -10px 0 4px; font-size: 22px; line-height: 1; } .nudge.pass { color: var(--mine); font-weight: 700; } .nudge.said { margin-top: 2px; }
 .checks { display: flex; flex-wrap: wrap; gap: 2px 14px; } .checks li { display: flex; align-items: center; gap: 6px; }
 .checks i { font-style: normal; width: 18px; height: 18px; flex: none; border: 1.5px solid var(--soft); border-radius: 3px; display: grid; place-items: center; font-size: 13px; line-height: 1; } .checks .ok i { background: var(--mine); border-color: var(--mine); color: #fff; }
 .checks + p { margin-top: 4px; font-weight: 700; }
