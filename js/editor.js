@@ -153,8 +153,9 @@
       const { row, i } = this.cur;
       if (i < row.length) { const n = row[i]; if (isObj(n)) this.cur = { row: slots(n)[0], i: 0 }; else this.cur.i++; }
       else {
-        const p = this.parent(row);
-        if (p) this.cur = p.node.k === 'frac' && p.slot === 0 ? { row: p.node.d, i: 0 } : { row: p.row, i: p.i + 1 };
+        const p = this.parent(row), b = p && p.node.k === 'box' && row.length ? this.firstBox(this.row) : null;
+        if (b) this.cur = { row: b.c, i: 0 };                            // 埋めた枠からは、次の空いた枠へ移る
+        else if (p) this.cur = p.node.k === 'frac' && p.slot === 0 ? { row: p.node.d, i: 0 } : { row: p.row, i: p.i + 1 };
       }
       this.render();
     }

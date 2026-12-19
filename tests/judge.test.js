@@ -64,7 +64,7 @@ ng('delay', 'y=2sin({2πt|3})-0.5', /0.5 m下/); ng('delay', 'y=2sin({2πt|3}-0.
 ng('right', 'y=2sin({2π(t-2x)|3})', /2 s遅れて/); ng('right', 'y=2sin({2π({x|2}-t)|3})', /原点/); ng('right', 'y=2sin({2π(t+{x|2})|3})', /左へ/);
 ng('right', 'y=2sin(tx)', /形が変わ/); ng('right', 'y=2sin({2πt|3})', /水平/); ng('right', 'y=2sin(x)', /止まって/);
 ng('left', 'y=2sin({2π(t-{x|2})|3})', /右へ/);
-ng('goal', 'y=2sin({2πt|3}-{πx|10})', /π/); ng('goal', 'y=2sin({2πt|3}-{4πx|10})', /2つ/); ng('goal', 'y=2sin({2πt|3}-{2πx|6})', /6 m/);
+ng('goal', 'y=2sin({2πt|3}-{πx|10})', /半周期/); ng('goal', 'y=2sin({2πt|3}-{4πx|10})', /2つ/); ng('goal', 'y=2sin({2πt|3}-{2πx|6})', /6 m/);
 is('M12 片方だけ✓', run('goal', 'y=2sin({2πt|3}-{4πx|10})').checks.map((c) => c.ok).join(), 'true,false');
 is('M12 ✓なし', run('goal', 'y=2sin({2πt|3}-{2πx|6})').checks.map((c) => c.ok).join(), 'false,false');
 ng('len4', 'y=2sin({2πt|3}-8πx)', /0.25 m/);
@@ -95,6 +95,12 @@ const m8 = (q, want) => { const r = toRow(q), c = compile(r); return J.M8(F(c), 
 is('M8 左', m8('y=2sin({2πt|3}+x)', 0).ok, true); is('M8 左の向き', m8('y=2sin({2πt|3}+x)', 0).dir, -1); is('M8 右', m8('y=2sin({2πt|3}-x)', 1).ok, true); is('M8 ゆっくり', m8('y=2sin({2πx+t|3})', 0).ok, true);
 is('M8 逆', m8('y=2sin({2πt|3}+x)', 1).ok, false); is('M8 逆の言葉', m8('y=2sin({2πt|3}+x)', 1).msg, '左へ進んでいる。');
 is('M8 外', /ななめ/.test(m8('y=x+2sin({2πt|3})', 0).msg), true); is('M8 掛ける', /形が変わり/.test(m8('y=2sin(x{2πt|3})', 0).msg), true); is('M8 止まる', /止まって/.test(m8('y=2sin({2πx|3})', 0).msg), true); is('M8 なし', /水平/.test(m8('y=2sin({2πt|3})', 0).msg), true);
+
+/* 2πでくくった形（問い13） */
+const fc = (q) => { const r = toRow(q), c = compile(r); return J.factor(F(c), c, { row: r }); };
+[['y=2sin(2π({[t]|[3]}-{[x]|[6]}))', true], ['y=2sin(2π({t|3}-{x|6}))', true], ['y=2sin({2π(t-{x|2})|3})', /まだ2π/], ['y=2sin({2πt|3}-{2πx|6})', /まだ2π/], ['y=2sin(2π({t|3}-{x|2}))', /x\/2 ÷ 3/], ['y=2sin(2π({t|3}-{x|5}))', /x\/2 ÷ 3/], ['y=2sin(2π({2πt|3}-{x|6}))', /2πt ÷ 3/], ['y=2sin(2π({x|6}-{t|3}))', /2πt ÷ 3/], ['y=2sin(2π({t|3}-{0.5x|3}))', /簡単な分数/], ['y=2sin(2π({t|3}-{{x|2}|3}))', /簡単な分数/]]
+  .forEach(([q, w]) => { const r = fc(q); is('くくる ' + q, w === true ? r.ok : !r.ok && w.test(r.msg), true); });
+ok('goal', 'y=2sin(2π({t|3}-{x|10}))'); ok('len4', 'y=2sin(2π({t|3}-{x|4}))'); ng('goal', 'y=2sin(2π({t|3}-{x|6}))', /6 m.*1周期/); ng('goal', 'y=2sin(2π({t|3}-{x|20}))', /半周期/);
 
 console.log(bad ? `${n}件中 ${bad}件 失敗` : `${n}件すべて成功`);
 process.exit(bad ? 1 : 0);

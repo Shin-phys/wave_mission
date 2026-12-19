@@ -27,10 +27,16 @@
   }
 
   /* ---------- 保存 ---------- */
-  const KEY = 'wave_mission_v2';
+  const KEY = 'wave_mission_v3';
   const fresh = () => ({ cur: null, cleared: {}, solo: {}, stars: {}, forms: {}, tries: {}, strict: false });
   const store = fresh();
-  try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 保存できない環境でも動かす */ }
+  /* 問い13を加える前の記録は、番号を1つずらして引き継ぐ */
+  const old = (s) => {
+    const id = (k) => (/^M1[3-6]$/.test(k) ? 'M' + (+k.slice(1) + 1) : k), o = JSON.parse(s);
+    ['cleared', 'solo', 'stars', 'forms'].forEach((n) => { o[n] = Object.fromEntries(Object.entries(o[n] || {}).map(([k, v]) => [id(k), v])); });
+    return Object.assign(o, { cur: o.cur && id(o.cur) });
+  };
+  try { const s = localStorage.getItem(KEY), v2 = localStorage.getItem('wave_mission_v2'); Object.assign(store, s ? JSON.parse(s) : v2 ? old(v2) : {}); } catch (e) { /* 保存できない環境でも動かす */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 同上 */ } };
   const unlock = /[?&]unlock\b/.test(location.search);                // 授業準備用：全ミッションを開く
 
@@ -49,7 +55,7 @@
   const ask = (qs) => { S.qs = qs; S.mini = 0; };
   const open = (m) => {
     if (unlock || store.cleared[m.id]) return true;
-    if (m.ch === 5) return !!store.cleared.M15;
+    if (m.ch === 5) return !!store.cleared[list().find((q) => q.final).id];
     const a = main(), i = a.indexOf(m);
     return i === 0 || a.slice(0, i).every((q) => store.cleared[q.id]);
   };
@@ -166,6 +172,7 @@
       if (!(b.c.kind === 'value' && b.fn)) return feed('tip', [el('p', '', 'くり返す時間に、数を入れよう。')]);
       ctx.L = b.fn(0, 0);
     }
+    ctx.row = fields[0].row;
     if (S.m.tries && now.c.kind === 'graph') {
       const k = WM.judge.xCell(fields[0].row, now.fn);
       if (k) { store.tries[k] = WM.expr.clone(fields[0].row); save(); }
@@ -230,7 +237,7 @@
     if (S.m.tries) { s.appendChild(el('h3', '', 'x の入れ方と、起きたこと')); s.appendChild(triesEl()); }
     if (S.m.final) {
       s.appendChild(el('h3', '', 'どれも同じ波を表す'));
-      const u = el('div', 'forms'); ['y=Asin({2πt|T}-{2πx|λ})', 'y=Asin(2π({t|T}-{x|λ}))', 'y=Asin({2π(t-{x|v})|T})'].forEach((f) => u.appendChild(WM.mathEl(f))); s.appendChild(u);
+      const u = el('div', 'forms'); ['y=Asin(2π({t|T}-{x|λ}))', 'y=Asin({2πt|T}-{2πx|λ})', 'y=Asin({2π(t-{x|v})|T})'].forEach((f) => u.appendChild(WM.mathEl(f))); s.appendChild(u);
       s.appendChild(el('p', 'note', '最後の形では v = λ/T。'));
       s.appendChild(el('h3', '', '式が育った道のり'));
       const o = el('ol', 'grow'); main().forEach((m) => { if (p.forms[m.id] && !m.kind && m.id !== 'M12') { const li = el('li'); li.appendChild(WM.mathEl(p.forms[m.id])); o.appendChild(li); } }); s.appendChild(o);
@@ -451,7 +458,7 @@
         WM.graph.time($('panelCv'), { curves: cs, tmax: 2 * L, t, joint: L, ymax: m.special === 'sum' ? 4.4 : m.ch >= 4 ? 3.4 : 2.6 });
       }
     }
-    const sc = $('sheetCv'); if (sc && $('sheet').open) WM.graph.wave(sc, { curves: [{ f: (x) => goalF(x, S.clock % 3), color: C.goal, width: 7 }, { f: (x) => (store.forms.M13 ? bindOnce(store.forms.M13) : goalF)(x, S.clock % 3), color: C.mine, width: 2.5 }], small: true, ymax: 2.7 });
+    const sc = $('sheetCv'); if (sc && $('sheet').open) WM.graph.wave(sc, { curves: [{ f: (x) => goalF(x, S.clock % 3), color: C.goal, width: 7 }, { f: (x) => (store.forms.M14 ? bindOnce(store.forms.M14) : goalF)(x, S.clock % 3), color: C.mine, width: 2.5 }], small: true, ymax: 2.7 });
   }
   let onceK = null, onceF = null;
   function bindOnce(row) { if (onceK !== row) { onceK = row; const c = compile(row); onceF = c.fn ? (x, t) => c.fn({ x, t }) : goalF; } return onceF; }

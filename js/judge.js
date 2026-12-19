@@ -103,7 +103,7 @@
     else if (!m.sine || !m.travel) msg = '時間がたつと、波の形が変わっている。同じ形のまま進むようにしよう。';
     else if (!right) msg = dir > 0 ? '左へ進んでいる。隣の玉は、遅れている？ 早まっている？' : '右へ進んでいる。隣の玉は、遅れている？ 早まっている？';
     else if (!c.T.ok) msg = `周期が${num(m.T)} sになっている。t = ${num(o.T)} のとき、t の部分は2π？`;
-    else if (!c.L.ok) msg = `波長が${num(m.L)} mになっている。x = ${num(o.L)} のとき、引く数は2π？`;
+    else if (!c.L.ok) msg = `波長が${num(m.L)} mになっている。x = ${num(o.L)} m の玉は、ちょうど1周期ぶん遅れている？`;
     else if (!c.A.ok) msg = `振幅が${num(m.A)} mになっている。`;
     else if (!c.o.ok) msg = '進み方は合格。時刻0のあと、原点は上と下のどちらへ動いた？';
     return { m, c, msg };
@@ -197,6 +197,20 @@
       return Object.assign(out(list, msg), { dir, goal: same(f, wave(WM.GOAL), 2, 3) });
     },
     right(f) { return J.speed(f, 1); },
+    /* 2πでくくった形への変換。波が同じことと、打った式の形の両方を見る */
+    factor(f, c, ctx) {
+      const flat = (r) => r.map((n) => (n.k === 'frac' ? `{${flat(n.n)}|${flat(n.d)}}` : n)).join(''), g = wave({ A: 2, T: 3, L: 6 }), ts = lin(0, 6, 25), xs = lin(0, WM.W, 41), off = (p, q) => Math.abs(p - q) > 2 * WM.TOL || !isFinite(p);
+      const t = !ts.some((u) => off(f(0, u), g(0, u))), x = !xs.some((u) => off(f(u, 0), g(u, 0)));
+      const inner = /^y=2sin\(2π\((.*)\)\)$/.exec(flat(WM.expr.unbox(ctx.row))), form = !!inner && !inner[1].includes('π'), tidy = form && ['{t|3}-{x|6}', '-{x|6}+{t|3}'].includes(inner[1]);
+      let msg = '';
+      if (!t) msg = 'もとの t の項は、2πt ÷ 3。2πを前に出すと、何が残る？';
+      else if (!x) msg = 'もとの x の項は、2π × x/2 ÷ 3。2πを前に出すと、何が残る？';
+      else if (!form) msg = '波は同じ。でも、まだ2πでくくった形になっていない。';
+      else if (!tidy) msg = '2πでくくれている。あとは、t と x の項を、それぞれ1つの簡単な分数にまとめよう。';
+      const o = out([chk('t の項が、もとの式と同じ', t), chk('x の項が、もとの式と同じ', x), chk('2πでくくった形', tidy)], msg);
+      o.ok = o.ok && same(f, g, 2, 3);
+      return o;
+    },
     left(f) { return J.speed(f, -1); },
     speed(f, dir) {
       const m = measure(f), target = wave({ A: 2, T: 3, L: 6, dir });
@@ -220,8 +234,8 @@
       const goal = same(f, wave(WM.GOAL), 2, 3), o = waveChecks(f, WM.GOAL);
       let msg = o.msg;
       if (joint && m.travel && m.v > 0 && near(m.T, 3) && !near(m.L, 10)) msg = `つなぎ目は合格。ゴールの波と見比べると、画面の中の波の数は？（いまは${num(10 / m.L)}つ）`;
-      else if (m.travel && m.v > 0 && near(m.T, 3) && near(m.L, 20)) msg = 'つなぎ目で上下が逆になる。右端で引いた数は π。元に戻るには、いくつ必要？';
-      else if (m.travel && m.v > 0 && near(m.T, 3)) msg = `波長が${num(m.L)} mになっている。右端の x = 10 で、引く数は2π？`;
+      else if (m.travel && m.v > 0 && near(m.T, 3) && near(m.L, 20)) msg = 'つなぎ目で上下が逆になる。x = 10 m の玉は、まだ半周期ぶんしか遅れていない。';
+      else if (m.travel && m.v > 0 && near(m.T, 3)) msg = `波長が${num(m.L)} mになっている。右端の x = 10 m の玉は、ちょうど1周期ぶん遅れている？`;
       const r = out([chk('つなぎ目が滑らか', joint), chk('ゴールの波と重なる', goal)], msg);
       return r;
     },
@@ -233,7 +247,7 @@
       if (r.ok) r.checks.forEach((c) => { c.ok = true; });
       return r;
     },
-    /* 文字式。letters に挙げた文字だけを変え、ほかは M14 の値のままにする */
+    /* 文字式。letters に挙げた文字だけを変え、ほかは M15 の値のままにする */
     letters(c, letters, make) {
       const base = { A: 2, T: 3, 'λ': 4 }, rng = { A: [0.5, 3], T: [1, 6], 'λ': [2, 12] };
       const env = (e) => Object.assign({}, e, { v: e['λ'] / e.T, f: 1 / e.T });

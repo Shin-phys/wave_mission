@@ -52,7 +52,7 @@ function build(teacher) {
         H('④ たどり着いた波の式'),
         row([
           cell([new D.Paragraph({ spacing: { before: 60, after: 0, line: 240, lineRule: D.LineRuleType.AUTO }, children: teacher
-            ? [new D.Math({ children: [R('y=A'), new D.MathFunction({ name: [R('sin')], children: [new D.MathRoundBrackets({ children: [FR(['2πt'], ['T']), R('−'), FR(['2πx'], ['λ'])] })] })] })]
+            ? [new D.Math({ children: [R('y=A'), new D.MathFunction({ name: [R('sin')], children: [R('2π'), new D.MathRoundBrackets({ children: [FR(['t'], ['T']), R('−'), FR(['x'], ['λ'])] })] })] })]
             : [new D.Math({ children: [R('y=')] })] })], 9.5, { verticalAlign: D.VerticalAlign.CENTER }),
           cell([P([T('メモ', { size: 18 })])], 7.5, { borders: { top: box, bottom: box, left: box, right: box } }),
         ], [9.5, 7.5], 3.6),

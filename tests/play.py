@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 URL = (pathlib.Path(__file__).resolve().parent.parent / 'index.html').as_uri()
 OUT = sys.argv[1] if len(sys.argv) > 1 else None
 F = 'frac'; L = '!left'; R = '!right'; B = '!back'
-wave = lambda a, t, l: ['!clear', 'y', '=', *a, 'sin(', '2', 'π', 't', F, *t, R, '-', '2', 'π', 'x', F, *l]
+wave = lambda a, t, l: ['!clear', 'y', '=', *a, 'sin(', '2', 'π', '(', 't', F, *t, R, '-', 'x', F, *l]
 SOLO = {
     'M1': [['sin(', 't'], [L, L, L, 'y', '=']],
     'M3': [['!clear', '6', '.', '2', '8'], ['!clear', 'y', '=', 'sin(', '2', 'π', 't', F, '1', '0']],
@@ -17,12 +17,12 @@ SOLO = {
     'M10': [['!clear', 'y', '=', '2', 'sin(', '2', 'π', '(', 't', '-', '0', '.', '5', ')', F, '3']],
     'M11': [['!clear', 'y', '=', '2', 'sin(', '2', 'π', '(', 't', '-', '0', '.', '5', 'x', ')', F, '3']],
     'M12': [['!clear', 'y', '=', '2', 'sin(', '2', 'π', '(', 't', '+', '0', '.', '5', 'x', ')', F, '3']],
-    'M13': [wave('2', '3', ['1', '0'])], 'M14': [wave('2', '3', '4')],
-    'M15': [wave('2', '4', '8'), wave('', '2', '5')], 'M16': [wave('A', 'T', ['λ'])],
+    'M13': [['t', R, '3', R, 'x', R, '6']], 'M14': [[L, L, L, B, '1', '0']], 'M15': [[L, L, L, B, B, '4']],       # 13は枠に入れ、14と15は最後の数だけを変える
+    'M16': [wave('2', '4', '8'), wave('', '2', '5')], 'M17': [wave('A', 'T', ['λ'])],
     'E1': [['!clear', 'y', '=', 'A', 'sin(', '2', 'π', 't', F, 'T', R, '+', '2', 'π', 'x', F, 'λ']], 'E2': [[L, '+', 'π', F, '2']],
     'E3': [['2', 'sin(', '2', 'π', 't', F, '3', R, '+', '2', 'π', 'x', F, '1', '0']],
 }
-HELP = dict(SOLO, M3=[['!clear', '2', 'π'], SOLO['M3'][1]], M16=[[L, L, B, 'λ'], [L] * 8 + [B, 'T'], [L] * 7 + [B, 'A']])
+HELP = dict(SOLO, M3=[['!clear', '2', 'π'], SOLO['M3'][1]], M17=[wave('2', '3', ['λ']), wave('2', 'T', ['λ']), wave('A', 'T', ['λ'])])
 
 def run(b, helped, size, keys):
     pg = b.new_page(viewport=size, device_scale_factor=2, has_touch=size['width'] < 900)
